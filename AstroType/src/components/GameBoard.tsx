@@ -3,12 +3,22 @@ import { createMeteor, matchLength, type Meteor } from '../types/Meteor'
 import MeteorSprite from './MeteorSprite'
 import spaceBg from '../assets/space.jpg'
 import pinkSpaceBg from '../assets/pink-space.jpg'
+import { useNavigate } from 'react-router'
 
 export default function GameBoard() {
     const [theme, setTheme] = useState<'space' | 'pink-space'>('space')
     const meteorsRef = useRef<Meteor[]>([])
     const [meteors, setMeteors] = useState<Meteor[]>([])
     const [input, setInput] = useState<string>('')
+    const DAMAGE = { small: 5, medium: 10, large: 20 }
+    const POINTS = { small: 10, medium: 20, large: 40 }
+    const [health, setHealth] = useState(100)
+    const [score, setScore] = useState(0)
+    const healthRef = useRef(100)
+    const [gameOver, setGameOver] = useState(false)
+
+    const navigator = useNavigate()
+
 
     function updateMeteors(next: Meteor[]) {
         meteorsRef.current = next
@@ -33,6 +43,18 @@ export default function GameBoard() {
 
             updateMeteors(alive)
             frameId = requestAnimationFrame(tick) // RequestAnimationFrame tells the browser to call the function before it draws the next frame.
+            if (hitBase.length > 0) {
+                const totalDamage = hitBase.reduce((sum, meteor) => sum + DAMAGE[meteor.size], 0)
+                healthRef.current -= totalDamage
+                if (healthRef.current <= 0) {
+                    healthRef.current = 0
+                    setHealth(0)
+                    setGameOver(true)
+                    return
+                    // Game over logic here
+                }
+                setHealth(healthRef.current)
+            }
         }
 
         frameId = requestAnimationFrame(tick)
@@ -43,11 +65,12 @@ export default function GameBoard() {
     }, [])
 
     useEffect(() => {
+        if (gameOver) return
         const id = setInterval(() => {
             updateMeteors([...meteorsRef.current, createMeteor()])
         }, 2000)
         return () => clearInterval(id)
-    }, [])
+    }, [gameOver])
 
     const candidates = input ? meteors.filter(m => m.word.startsWith(input)) : []
     const lowest = (list: Meteor[]) =>
@@ -71,16 +94,33 @@ export default function GameBoard() {
         if (hit) {
             updateMeteors(meteorsRef.current.filter(m => m.id !== hit.id))
             setInput('')
+            setScore(s => s + POINTS[hit.size])
             // Feature 2: add points here
         }
     }
 
     return (
         <div className="flex flex-col h-screen bg-slate-900">
+            <div className="HUD">
+                <span className="text-white">Score: {score}</span>
+                <div className="w-[50%] ml-[1rem]">
+                    <span className="text-white">Your Health:</span>
+                    <div style={{ width: `${health}%` }} className="h-2 bg-green-500 transition-all rounded-2xl" />
+                </div>
+            </div>
             <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `url(${theme === 'space' ? spaceBg : pinkSpaceBg})`, backgroundSize: 'cover' }}>
                 {meteors.map(m => (
                     <MeteorSprite key={m.id} meteor={m} typed={m.id === target?.id ? input : ''} />
                 ))}
+                {gameOver && (
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black/70 text-white">
+                        <h2 className="text-4xl font-bold">Game Over</h2>
+                        <p className="text-2xl">Final score: {score}</p>
+                        <button onClick={() => navigator('/')} className="bg-gray-500 hover:bg-gray-600 px-6 py-2 rounded-md font-bold">
+                            Main Menu
+                        </button>
+                    </div>
+                )}
                 <div className="absolute bottom-0 w-full h-1 bg-red-500" /> {/* base line */}
             </div>
             <input
