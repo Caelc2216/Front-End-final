@@ -4,19 +4,21 @@ import MeteorSprite from './MeteorSprite'
 import spaceBg from '../assets/space.jpg'
 import pinkSpaceBg from '../assets/pink-space.jpg'
 import { useNavigate } from 'react-router'
+import { DIFFICULTY_SETTINGS, type Difficulty } from '../types/difficulty'
 
 const DAMAGE = { small: 5, medium: 10, large: 20 }
 const POINTS = { small: 10, medium: 20, large: 40 }
 
-export default function GameBoard({ words }: { words: readonly string[] }) {
+export default function GameBoard({ words, difficulty }: { words: readonly string[]; difficulty: Difficulty }) {
     const theme = 'space' // TODO: add theme selection
     // const [theme, setTheme] = useState<'space' | 'pink-space'>('space')
     const meteorsRef = useRef<Meteor[]>([])
     const [meteors, setMeteors] = useState<Meteor[]>([])
+    const settings = DIFFICULTY_SETTINGS[difficulty]
     const [input, setInput] = useState<string>('')
-    const [health, setHealth] = useState(100)
+    const [health, setHealth] = useState(settings.health)
     const [score, setScore] = useState(0)
-    const healthRef = useRef(100)
+    const healthRef = useRef(settings.health)
     const [gameOver, setGameOver] = useState(false)
 
     const navigator = useNavigate()
@@ -57,7 +59,7 @@ export default function GameBoard({ words }: { words: readonly string[] }) {
             }
             frameId = requestAnimationFrame(tick)
         }
-        
+
         // RequestAnimationFrame tells the browser to call the function before it draws the next frame.
         frameId = requestAnimationFrame(tick)
 
@@ -71,7 +73,7 @@ export default function GameBoard({ words }: { words: readonly string[] }) {
         const id = setInterval(() => {
             const word = words[Math.floor(Math.random() * words.length)]
             updateMeteors([...meteorsRef.current, createMeteor(word)])
-        }, 2000)
+        }, settings.spawnRate)
         return () => clearInterval(id)
     }, [gameOver, words])
 
@@ -103,11 +105,14 @@ export default function GameBoard({ words }: { words: readonly string[] }) {
 
     return (
         <div className="flex flex-col h-screen bg-slate-900">
-            <div className="flex items-center p-4 gap-4">
-                <span className="text-white">Score: {score}</span>
+            <div className="flex flex-col p-4 gap-4">
+                <div className="flex gap-4">
+                    <span className="text-white">Difficulty: {difficulty}</span>
+                    <span className="text-white">Score: {score}</span>
+                </div>
                 <div className="w-[50%] ml-[1rem]">
                     <span className="text-white">Your Health:</span>
-                    <div style={{ width: `${health}%` }} className="h-2 bg-green-500 transition-all rounded-2xl" />
+                    <div style={{ width: `${health / settings.health * 100}%` }} className="h-2 bg-green-500 transition-all rounded-2xl" />
                 </div>
             </div>
             <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `url(${theme === 'space' ? spaceBg : pinkSpaceBg})`, backgroundSize: 'cover' }}>
