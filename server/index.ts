@@ -3,7 +3,8 @@ import cors from "cors";
 import { loadWords } from "./wordSource.ts";
 import { WORDS } from "./words.ts";
 import { WebSocketServer, type WebSocket } from "ws";
-import { type Difficulty } from "../AstroType/src/types/difficulty.ts";
+import type{ Difficulty } from "../shared/messages.ts";
+import type{ ClientMessage, ServerMessage } from "../shared/messages.ts";
 
 
 
@@ -29,20 +30,27 @@ const server = createServer((req, res) => {
 
 const wss = new WebSocketServer({ server })
 
-type ClientMessage =
-    { type: 'createRoom', difficulty: Difficulty }
-    | { type: 'joinRoom', code: string }
-
-type ServerMessage =
-    { type: 'roomCreated', code: string }
-    | { type: 'roomJoined', code: string }
-    | { type: 'error', message: string }
-    | { type: 'playerJoined'}
-    | { type: 'playerLeft' }
-    | { type: 'roomClosed'}
-
 function send(socket: WebSocket, msg: ServerMessage) {
     socket.send(JSON.stringify(msg))
+}
+
+function leaveCurrentRoom(socket: WebSocket) {
+    const code = currentRoom.get(socket)
+    if (code) {
+        const room = rooms[code]
+        if (room.host === socket) {
+            currentRoom.delete(socket)
+            if (room.guest) {
+                send(room.guest, { type: 'roomClosed' })
+                currentRoom.delete(room.guest)
+            }
+            delete rooms[code]
+        } else if (room.guest === socket) {
+            currentRoom.delete(socket)
+            room.guest = null
+            send(room.host, { type: 'playerLeft' })
+        }
+    }
 }
 
 type Room = {
@@ -51,13 +59,18 @@ type Room = {
     difficulty: Difficulty,
 }
 const rooms: Record<string, Room> = {}
+const currentRoom = new Map<WebSocket, string>() // Maps a socket to the room code they are in
 
 wss.on('connection', (socket) => {
     socket.on('message', (data) => {
         try {
             const message: ClientMessage = JSON.parse(data.toString())
             if (message.type === 'createRoom') {
-                let code:string = Math.random().toString(36).substring(2, 8).toUpperCase()
+                if (currentRoom.has(socket)) {
+                    send(socket, { type: 'error', message: 'You are already in a room' })
+                    return
+                }
+                let code: string = Math.random().toString(36).substring(2, 8).toUpperCase()
                 while (code in rooms) {
                     code = Math.random().toString(36).substring(2, 8).toUpperCase()
                 }
@@ -67,10 +80,15 @@ wss.on('connection', (socket) => {
                 }
                 rooms[code] = { host: socket, guest: null, difficulty: message.difficulty }
                 send(socket, { type: 'roomCreated', code })
+                currentRoom.set(socket, code)
             }
             else if (message.type === 'joinRoom') {
                 let code = message.code.trim().toUpperCase()
                 // Handle joining a room
+                if (currentRoom.has(socket)) {
+                    send(socket, { type: 'error', message: 'You are already in a room' })
+                    return
+                }
                 if (code.length !== 6) {
                     send(socket, { type: 'error', message: 'Invalid room code' })
                     return
@@ -89,8 +107,29 @@ wss.on('connection', (socket) => {
                     return
                 }
                 rooms[code].guest = socket
-                send(rooms[code].host, { type: 'playerJoined'})
+                currentRoom.set(socket, code)
+                send(rooms[code].host, { type: 'playerJoined' })
                 send(socket, { type: 'roomJoined', code: code })
+            }
+            else if (message.type === 'leaveRoom') {
+                leaveCurrentRoom(socket)
+            }
+            else if (message.type === 'startGame') {
+                const code = currentRoom.get(socket)
+                if (!code) {
+                    send(socket, { type: 'error', message: 'You are not in a room' })
+                    return
+                }
+                if (rooms[code].host !== socket) {
+                    send(socket, { type: 'error', message: 'You are not the host of this room' })
+                    return
+                }
+                if (!rooms[code].guest) {
+                    send(socket, { type: 'error', message: 'There is no guest in this room' })
+                    return
+                }
+                send(rooms[code].host, { type: 'startGame', difficulty: rooms[code].difficulty })
+                send(rooms[code].guest, { type: 'startGame', difficulty: rooms[code].difficulty })
             }
         }
         catch (err) {
@@ -98,22 +137,7 @@ wss.on('connection', (socket) => {
         }
     })
     socket.on('close', () => {
-        console.log('Client disconnected')
-        // Remove the client from any room they were in
-        for (const [code, room] of Object.entries(rooms)) {
-            if (room.host === socket) {
-                if (room.guest) {
-                    send(room.guest, { type: 'roomClosed' })
-                }
-                delete rooms[code]
-                break
-            }
-            if (room.guest === socket) {
-                room.guest = null
-                send(room.host, { type: 'playerLeft' })
-                break
-            }
-        }
+        leaveCurrentRoom(socket)
     })
 })
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`))

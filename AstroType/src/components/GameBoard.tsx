@@ -4,7 +4,8 @@ import MeteorSprite from './MeteorSprite'
 import spaceBg from '../assets/space.jpg'
 import pinkSpaceBg from '../assets/pink-space.jpg'
 import { useNavigate } from 'react-router'
-import { DIFFICULTY_SETTINGS, type Difficulty } from '../types/difficulty'
+import { DIFFICULTY_SETTINGS} from '../types/difficulty'
+import type{ Difficulty } from "../../../shared/messages.ts";
 
 const DAMAGE = { small: 5, medium: 10, large: 20 }
 const POINTS = { small: 10, medium: 20, large: 40 }
