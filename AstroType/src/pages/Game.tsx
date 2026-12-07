@@ -23,7 +23,7 @@ export default function Game() {
         <>
             {isPending && <p>Loading words...</p>}
             {isError && <p>Error loading words.</p>}
-            {!isPending && !isError && <GameBoard words={data} difficulty={difficulty} />}
+            {!isPending && !isError && <GameBoard mode="solo" words={data} difficulty={difficulty} />}
         </>
     )
 }

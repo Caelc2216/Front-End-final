@@ -4,23 +4,30 @@ import MeteorSprite from './MeteorSprite'
 import spaceBg from '../assets/space.jpg'
 import pinkSpaceBg from '../assets/pink-space.jpg'
 import { useNavigate } from 'react-router'
-import { DIFFICULTY_SETTINGS} from '../../../shared/difficulty.ts'
-import type{ Difficulty } from "../../../shared/difficulty.ts";
+import { DIFFICULTY_SETTINGS } from '../../../shared/difficulty.ts'
+import type { Difficulty } from "../../../shared/difficulty.ts";
+import type { ScheduledMeteor } from '../../../shared/messages.ts'
 
 const DAMAGE = { small: 5, medium: 10, large: 20 }
 const POINTS = { small: 10, medium: 20, large: 40 }
 
-export default function GameBoard({ words, difficulty }: { words: readonly string[]; difficulty: Difficulty }) {
+type GameBoardProps =
+    { mode: 'solo'; words: readonly string[]; difficulty: Difficulty }
+    | { mode: 'match'; meteors: ScheduledMeteor[]; difficulty: Difficulty; durationSec: number }
+
+export default function GameBoard(props: GameBoardProps) {
     const theme = 'space' // TODO: add theme selection
     // const [theme, setTheme] = useState<'space' | 'pink-space'>('space')
     const meteorsRef = useRef<Meteor[]>([])
     const [meteors, setMeteors] = useState<Meteor[]>([])
-    const settings = DIFFICULTY_SETTINGS[difficulty]
+    const settings = DIFFICULTY_SETTINGS[props.difficulty]
     const [input, setInput] = useState<string>('')
     const [health, setHealth] = useState(settings.health)
     const [score, setScore] = useState(0)
     const healthRef = useRef(settings.health)
     const [gameOver, setGameOver] = useState(false)
+    const [timeLeft, setTimeLeft] = useState(props.mode === 'match' ? props.durationSec : 0)
+    const [endReason, setEndReason] = useState<'time' | 'health' | null>(null)
 
     const navigator = useNavigate()
 
@@ -30,13 +37,35 @@ export default function GameBoard({ words, difficulty }: { words: readonly strin
         setMeteors(next)
     }
 
+    const schedule = props.mode === 'match' ? props.meteors : []
+    const durationMS = props.mode === 'match' ? props.durationSec * 1000 : Infinity
+
     useEffect(() => {
         let frameId: number
         let last = performance.now()
+        const start = performance.now()
+        let nextIndex = 0
 
         function tick(now: number) {
             const delta_time = Math.min((now - last) / 1000, 0.1)
             last = now
+
+            const elapsedMS = (now - start)
+            while (nextIndex < schedule.length && schedule[nextIndex].spawnAtMs <= elapsedMS) {
+                const s = schedule[nextIndex]
+                const meteor = { ...createMeteor(s.word), id: s.id, x: s.x }
+                updateMeteors([...meteorsRef.current, meteor])
+                nextIndex++
+            }
+
+            const remainingTime = durationMS - elapsedMS
+            setTimeLeft(Math.max(0, Math.ceil(remainingTime / 1000)))
+
+            if (remainingTime <= 0) {
+                setGameOver(true)
+                setEndReason('time')
+                return
+            }
 
             const moved = meteorsRef.current.map(meteor => ({
                 ...meteor,
@@ -54,6 +83,7 @@ export default function GameBoard({ words, difficulty }: { words: readonly strin
                     healthRef.current = 0
                     setHealth(0)
                     setGameOver(true)
+                    setEndReason('health')
                     return
                 }
                 setHealth(healthRef.current)
@@ -70,13 +100,14 @@ export default function GameBoard({ words, difficulty }: { words: readonly strin
     }, [])
 
     useEffect(() => {
-        if (gameOver) return
+        if (gameOver || props.mode !== 'solo') return
+        const words = props.words
         const id = setInterval(() => {
             const word = words[Math.floor(Math.random() * words.length)]
             updateMeteors([...meteorsRef.current, createMeteor(word)])
         }, settings.spawnRate)
         return () => clearInterval(id)
-    }, [gameOver, words])
+    }, [gameOver, props, settings.spawnRate])
 
     const candidates = input ? meteors.filter(m => m.word.startsWith(input)) : []
     const lowest = (list: Meteor[]) =>
@@ -104,16 +135,39 @@ export default function GameBoard({ words, difficulty }: { words: readonly strin
         }
     }
 
+    function formatTime(totalSec: number): string {
+        const minutes = Math.floor(totalSec / 60)
+        const seconds = totalSec % 60
+        return `${minutes}:${seconds.toString().padStart(2, '0')}`
+    }
+
     return (
         <div className="flex flex-col h-screen bg-slate-900">
             <div className="flex flex-col p-4 gap-4">
                 <div className="flex gap-4">
-                    <span className="text-white">Difficulty: {difficulty}</span>
+                    <span className="text-white">Difficulty: {props.difficulty}</span>
                     <span className="text-white">Score: {score}</span>
                 </div>
-                <div className="w-[50%] ml-[1rem]">
-                    <span className="text-white">Your Health:</span>
-                    <div style={{ width: `${health / settings.health * 100}%` }} className="h-2 bg-green-500 transition-all rounded-2xl" />
+                <div className="flex items-center gap-4 px-4">
+                    <div className="flex-1">
+                        <span className="text-white">Your Health:</span>
+                        <div style={{ width: `${health / settings.health * 100}%` }} className="h-2 bg-green-500 transition-all rounded-2xl" />
+                    </div>
+                    {props.mode === 'match' && (
+                        <>
+                            <div className=" shrink-0 font-mono text-[1.5rem] ">
+                                {gameOver && endReason === 'time' && <span className="text-white">Time's up!</span>}
+                                {gameOver && endReason === 'health' && <span className="text-white">You lost!</span>}
+                                {!gameOver &&
+                                    <span className="text-white">{formatTime(timeLeft)}</span>
+                                }
+                            </div>
+                            <div className="flex-1 flex flex-col items-end text-right">
+                                <span className="text-white">Opponent Health:</span>
+                                <div style={{ width: '100%' }} className="h-2 bg-red-500 transition-all rounded-2xl" />
+                            </div>
+                        </>
+                    )}
                 </div>
             </div>
             <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `url(${theme === 'space' ? spaceBg : pinkSpaceBg})`, backgroundSize: 'cover' }}>

@@ -49,7 +49,7 @@ export default function Private() {
                 setLobbyState({ phase: 'choose' })
             }
             else if (message.type === 'startGame') {
-                navigate(`/game?difficulty=${message.difficulty}`)
+                navigate(`/match`, { state: message })
             }
         })
         return unsubscribe
