@@ -1,11 +1,14 @@
 import { useLocation, useNavigate } from "react-router"
-import type { ServerMessage } from "../../../shared/messages.ts"
+import type { EndReason, ServerMessage } from "../../../shared/messages.ts"
 import { useEffect, useState } from "react"
 import spaceBg from '../assets/space.jpg'
 import GameBoard from "../components/GameBoard.tsx"
+import { useSocket } from "../hooks/useSocket.ts"
+import { DIFFICULTY_SETTINGS } from "../../../shared/difficulty.ts"
 
 export default function Match() {
     const message = useLocation().state as ServerMessage | undefined
+    
 
     const navigate = useNavigate()
     const [secLeft, setSecLeft] = useState<number>(message?.type === 'startGame' ? message.countdown : 0)
@@ -19,6 +22,25 @@ export default function Match() {
         return () => clearTimeout(id)
     }, [secLeft])
     
+    const {send, subscribe} = useSocket()
+    const [opponentScore, setOpponentScore] = useState<number>(0)
+    const [opponentHealth, setOpponentHealth] = useState<number>(message?.type === 'startGame' ? DIFFICULTY_SETTINGS[message.difficulty].health : 0)
+    const [result, setResult] = useState<{type: 'matchEnded', reason: EndReason, yourScore: number, opponentScore: number, result: 'win' | 'lose' | 'draw' } | null>(null)
+
+    useEffect(() => {
+        const unsubscribe = subscribe((message) => {
+            if (message.type === 'opponentUpdate') {
+                setOpponentScore(message.score)
+                setOpponentHealth(message.health)
+            }
+            else if (message.type === 'matchEnded') {
+                setResult(message)
+            }
+        })
+        return unsubscribe
+    }, [subscribe])
+
+
     if (message?.type !== 'startGame') {
         return (
             <div>
@@ -40,7 +62,7 @@ export default function Match() {
                     </div>
                 </div>
             }
-            {secLeft <= 0 && <GameBoard mode="match" difficulty={message.difficulty} durationSec={message.duration} meteors={message.meteors} />}
+            {secLeft <= 0 && <GameBoard mode="match" difficulty={message.difficulty} durationSec={message.duration} meteors={message.meteors} opponent={{ score: opponentScore, health: opponentHealth }} result={result} onStatsChange={(score, health) => send({ type: 'playerUpdate', score, health })} />}
         </>
     )
 }

@@ -5,9 +5,10 @@ export type ClientMessage =
     | { type: 'joinRoom', code: string }
     | { type: 'leaveRoom' }
     | { type: 'startGame' }
-
-
-export type ServerMessage =
+    | { type: 'playerUpdate'; score: number, health: number }
+    
+    
+    export type ServerMessage =
     { type: 'roomCreated', code: string }
     | { type: 'roomJoined', code: string }
     | { type: 'error', message: string }
@@ -15,10 +16,14 @@ export type ServerMessage =
     | { type: 'playerLeft' }
     | { type: 'roomClosed' }
     | { type: 'startGame'; difficulty: Difficulty, countdown: number, duration: number, meteors: ScheduledMeteor[] }
+    | { type: 'opponentUpdate', score: number, health: number }
+    | { type: 'matchEnded', reason: EndReason, yourScore: number, opponentScore: number, result: 'win' | 'lose' | 'draw' }
 
 export type ScheduledMeteor = {
     id: string,
     word: string,
     x: number,
     spawnAtMs: number
+
 }
+export type EndReason = 'time' | 'health' | 'opponentDisconnect'
