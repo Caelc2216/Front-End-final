@@ -1,4 +1,4 @@
-import { type Difficulty } from "../../../shared/messages.ts";
+export type Difficulty = 'easy' | 'medium' | 'hard'
 
 export const DIFFICULTY_SETTINGS: Record<Difficulty, { health: number; spawnRate: number }> = {
     easy: {

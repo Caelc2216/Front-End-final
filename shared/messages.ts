@@ -1,4 +1,4 @@
-export type Difficulty = 'easy' | 'medium' | 'hard'
+import type { Difficulty } from "./difficulty.ts";
 
 export type ClientMessage =
     { type: 'createRoom', difficulty: Difficulty }
@@ -14,4 +14,11 @@ export type ServerMessage =
     | { type: 'playerJoined' }
     | { type: 'playerLeft' }
     | { type: 'roomClosed' }
-    | { type: 'startGame'; difficulty: Difficulty}
+    | { type: 'startGame'; difficulty: Difficulty, countdown: number, duration: number, meteors: ScheduledMeteor[] }
+
+export type ScheduledMeteor = {
+    id: string,
+    word: string,
+    x: number,
+    spawnAtMs: number
+}

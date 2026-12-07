@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import GameBoard from "../components/GameBoard";
-import { isDifficulty } from "../types/difficulty";
+import { isDifficulty } from "../../../shared/difficulty";
 const difficulty = new URLSearchParams(window.location.search).get('difficulty') || 'easy'
 
 async function getWords(): Promise<string[]> {

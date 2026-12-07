@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSocket } from "../hooks/useSocket";
-import { type Difficulty } from "../../../shared/messages";
+import { type Difficulty } from "../../../shared/difficulty";
 import spaceBg from '../assets/space.jpg'
 import { useNavigate } from "react-router";
 

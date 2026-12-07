@@ -3,8 +3,9 @@ import cors from "cors";
 import { loadWords } from "./wordSource.ts";
 import { WORDS } from "./words.ts";
 import { WebSocketServer, type WebSocket } from "ws";
-import type{ Difficulty } from "../shared/messages.ts";
+import type{ Difficulty } from "../shared/difficulty.ts";
 import type{ ClientMessage, ServerMessage } from "../shared/messages.ts";
+import { generateSchedule } from "./schedule.ts";
 
 
 
@@ -128,8 +129,9 @@ wss.on('connection', (socket) => {
                     send(socket, { type: 'error', message: 'There is no guest in this room' })
                     return
                 }
-                send(rooms[code].host, { type: 'startGame', difficulty: rooms[code].difficulty })
-                send(rooms[code].guest, { type: 'startGame', difficulty: rooms[code].difficulty })
+                const meteors = generateSchedule(words, rooms[code].difficulty, 90)
+                send(rooms[code].host, { type: 'startGame', difficulty: rooms[code].difficulty, countdown: 3, duration: 90, meteors: meteors })
+                send(rooms[code].guest, { type: 'startGame', difficulty: rooms[code].difficulty, countdown: 3, duration: 90, meteors: meteors })
             }
         }
         catch (err) {
