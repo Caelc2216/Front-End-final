@@ -17,7 +17,7 @@ export default function Private() {
     const [roomCode, setRoomCode] = useState<string>('')
     const [lobbyState, setLobbyState] = useState<LobbyState>({ phase: 'choose' })
     const navigate = useNavigate()
-    const player = usePlayer().player
+    const player = usePlayer().session?.player
     
 
     useEffect(() => {

@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router'
 import './index.css'
 import { SocketProvider } from './context/SocketProvider.tsx'
 import { PlayerProvider } from './context/PlayerProvider.tsx'
+import { GoogleOAuthProvider } from '@react-oauth/google'
 
 
 const queryClient = new QueryClient()
@@ -13,13 +14,15 @@ const queryClient = new QueryClient()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <PlayerProvider>
-        <SocketProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-        </SocketProvider>
-      </PlayerProvider>
+      <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
+        <PlayerProvider>
+          <SocketProvider>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </SocketProvider>
+        </PlayerProvider>
+      </GoogleOAuthProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

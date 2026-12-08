@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { PlayerContext, type Player } from "./PlayerContext";
+import { PlayerContext, type Session } from "./PlayerContext";
 
-function loadPlayer(): Player | null {
-    const playerJson = localStorage.getItem('player');
-    if (!playerJson) return null;
+const STORAGE_KEY = 'session'
+
+function loadPlayer(): Session | null {
+    const json = localStorage.getItem(STORAGE_KEY);
+    if (!json) return null;
     try {
-        const player = JSON.parse(playerJson);
+        const player = JSON.parse(json);
         if (typeof player.id === 'number' && typeof player.displayName === 'string') {
             return player;
         }
@@ -16,21 +18,21 @@ function loadPlayer(): Player | null {
 }
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
-    const [player, setPlayerState] = useState<Player | null>(() => loadPlayer());
+    const [session, setSessionState] = useState<Session | null>(() => loadPlayer());
     
-    function setPlayer(player: Player | null) {
-        setPlayerState(player);
-        if (player) {
-            localStorage.setItem('player', JSON.stringify(player));
+    function setSession(next: Session | null) {
+        setSessionState(next);
+        if (next) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         } else {
-            localStorage.removeItem('player');
+            localStorage.removeItem(STORAGE_KEY);
         } 
     }
 
     return (
         
 
-        <PlayerContext.Provider value={{ player, setPlayer }}>
+        <PlayerContext.Provider value={{ session, setSession }}>
             {children}
         </PlayerContext.Provider>
     );
