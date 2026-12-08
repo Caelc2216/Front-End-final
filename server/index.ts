@@ -8,6 +8,7 @@ import type { ClientMessage, ServerMessage } from "../shared/messages.ts";
 import { generateSchedule } from "./schedule.ts";
 import type { EndReason } from "../shared/messages.ts";
 import { pool } from "./db.ts";
+import { createSession, getPlayerIdFromRequest, getPlayerIdFromToken, verifyGoogleToken } from "./auth.ts";
 
 
 
@@ -40,10 +41,17 @@ function readJson(req: IncomingMessage): Promise<unknown> {
     })
 }
 
-// Writes a JSON response in one call, so every route ends the same way.
+
 function sendJson(res: ServerResponse, status: number, body: unknown) {
     res.writeHead(status, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(body))
+}
+
+function validateDisplayName(value: unknown): string | null {
+    if (typeof value !== 'string') return null
+    const name = value.trim()
+    if (name.length === 0 || name.length > MAX_NAME_LENGTH) return null
+    return name
 }
 
 const MAX_NAME_LENGTH = 20
@@ -54,36 +62,6 @@ const server = createServer((req, res) => {
 
         if (url.pathname === '/api/words' && req.method === 'GET') {
             sendJson(res, 200, words)
-            return
-        }
-        if (url.pathname === '/api/players' && req.method === 'POST') {
-            let json: unknown
-            try {
-                json = await readJson(req)
-            } catch {
-                sendJson(res, 400, { error: 'Invalid JSON' })
-                return
-            }
-            if (typeof json !== 'object' || json === null || !('displayName' in json) || typeof json.displayName !== 'string') {
-                sendJson(res, 400, { error: 'displayName must be a string' })
-                return
-            }
-            const displayName = json.displayName.trim()
-            if (displayName.length === 0 || displayName.length > MAX_NAME_LENGTH) {
-                sendJson(res, 400, { error: `displayName must be 1-${MAX_NAME_LENGTH} characters` })
-                return
-            }
-            try {
-                const result = await pool.query(
-                    'insert into astrotype.players (display_name) values ($1) returning id, display_name',
-                    [displayName]
-                )
-                const row = result.rows[0]
-                sendJson(res, 201, { id: row.id, displayName: row.display_name })
-            } catch (err) {
-                console.error('DB insert failed:', err)
-                sendJson(res, 500, { error: 'Database error' })
-            }
             return
         }
         if (url.pathname === '/api/leaderboard' && req.method === 'GET') {
@@ -102,6 +80,85 @@ const server = createServer((req, res) => {
                 sendJson(res, 500, { error: 'Database error' })
             }
             return
+        }
+        if (url.pathname === '/api/auth/google' && req.method === 'POST') {
+            let json: unknown
+            try {
+                json = await readJson(req)
+            } catch {
+                sendJson(res, 400, { error: 'Invalid JSON' })
+                return
+            }
+            if (typeof json !== 'object' || json === null || !('credential' in json) || typeof json.credential !== 'string') {
+                sendJson(res, 400, { error: 'credential must be a string' })
+                return
+            }
+
+            let googleUser
+            try {
+                googleUser = await verifyGoogleToken(json.credential)
+            } catch (error) {
+                console.error('Google token verification failed:', error)
+                sendJson(res, 401, { error: 'Invalid Google credential' })
+                return
+            }
+
+            try {
+                const result = await pool.query(
+                    `insert into astrotype.players (google_id, display_name, avatar_url)
+                    values ($1, $2, $3)
+                    on conflict (google_id) do update set avatar_url = excluded.avatar_url
+                    returning id, display_name, avatar_url`,
+                    [googleUser.googleId, googleUser.displayName.slice(0, 20), googleUser.avatarUrl]
+                )
+               const row = result.rows[0]
+               const token = await createSession(row.id)
+               sendJson(res, 200, { token, player: { id: row.id, displayName: row.display_name, avatarUrl: row.avatar_url } })
+            } catch (err) {
+                console.error('Login failed:', err)
+                sendJson(res, 500, { error: 'Database error' })
+            }
+            return
+        }
+        if (url.pathname === '/api/players/me' && req.method === 'PATCH') {
+            const playerId = await getPlayerIdFromRequest(req)
+            if (!playerId) {
+                sendJson(res, 401, { error: 'Not signed in' })
+                return
+            }
+            let json: unknown
+            try {
+                json = await readJson(req)
+            } catch {
+                sendJson(res, 400, { error: 'Invalid JSON' })
+                return
+            }
+            if (typeof json !== 'object' || json === null) {
+                sendJson(res, 400, { error: 'Invalid JSON' })
+                return
+            }
+            const displayName = validateDisplayName((json as any).displayName)
+            if (!displayName) {
+                sendJson(res, 400, { error: 'Invalid display name' })
+                return
+            }
+            try {
+                const result = await pool.query(
+                    'update astrotype.players set display_name = $1 where id = $2 returning id, display_name, avatar_url',
+                    [displayName, playerId]
+                )
+                if (result.rows.length === 0) {
+                    sendJson(res, 404, { error: 'Player not found' })
+                    return
+                }
+                const row = result.rows[0]
+                sendJson(res, 200, { id: row.id, displayName: row.display_name, avatarUrl: row.avatar_url })
+                return
+            } catch (err) {
+                console.error('Failed to update display name:', err)
+                sendJson(res, 500, { error: 'Database error' })
+                return
+            }
         }
         sendJson(res, 404, { error: 'Not Found' })
     })

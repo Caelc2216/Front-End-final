@@ -62,7 +62,7 @@ export default function Match() {
                     </div>
                 </div>
             }
-            {secLeft <= 0 && <GameBoard mode="match" difficulty={message.difficulty} durationSec={message.duration} meteors={message.meteors} opponent={{ score: opponentScore, health: opponentHealth }} result={result} onStatsChange={(score, health) => send({ type: 'playerUpdate', score, health })} />}
+            {secLeft <= 0 && <GameBoard mode="match" difficulty={message.difficulty} durationSec={message.duration} meteors={message.meteors} opponent={{ score: opponentScore, health: opponentHealth }} result={result} onStatsChange={(score, health) => send({ type: 'playerUpdate', score, health })} onExit={() => {send({ type: 'leaveRoom'}); navigate('/');}} />}
         </>
     )
 }

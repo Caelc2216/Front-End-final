@@ -3,7 +3,9 @@ create schema if not exists astrotype;
 create table if not exists astrotype.players (
     id serial primary key,
     display_name varchar(255) not null,
-    created_at timestamp default current_timestamp
+    created_at timestamp default current_timestamp,
+    google_id varchar(255) unique not null,
+    avatar_url text
 );
 
 create table if not exists astrotype.matches (
@@ -17,4 +19,10 @@ create table if not exists astrotype.matches (
     ended_at timestamp,
     end_reason varchar(255),
     created_at timestamp default current_timestamp
+);
+
+create table if not exists astrotype.sessions (
+    token varchar(64) primary key,
+    player_id int not null references astrotype.players(id) on delete cascade,
+    created_at timestamptz default current_timestamp
 );

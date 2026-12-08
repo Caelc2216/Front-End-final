@@ -14,6 +14,7 @@
   "type": "module",
   "dependencies": {
     "cors": "^2.8.6",
+    "google-auth-library": "^11.4.0",
     "pg": "^8.23.1",
     "ws": "^8.23.1"
   },

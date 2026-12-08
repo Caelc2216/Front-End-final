@@ -28,7 +28,7 @@ export default function Leaderboard() {
                             <tr>
                                 <th className="px-4 py-2">Rank</th>
                                 <th className="px-4 py-2">Player</th>
-                                <th className="px-4 py-2">Score</th>
+                                <th className="px-4 py-2">Wins</th>
                             </tr>
                         </thead>
                         <tbody>

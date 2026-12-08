@@ -57,6 +57,10 @@ export default function Private() {
         return unsubscribe
     }, [socket.subscribe])
 
+    useEffect(() => {
+        socket.send({ type: 'leaveRoom' })
+    }, [socket.send])
+
     if (!player) {
         return (
             <div className="flex items-center justify-center h-screen w-screen bg-cover" style={{ backgroundImage: `url(${spaceBg})` }}>

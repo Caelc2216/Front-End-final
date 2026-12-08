@@ -15,7 +15,8 @@ type GameBoardProps =
     { mode: 'solo'; words: readonly string[]; difficulty: Difficulty }
     | {
         mode: 'match'; meteors: ScheduledMeteor[]; difficulty: Difficulty; durationSec: number,
-        onStatsChange: (score: number, health: number) => void, opponent: { score: number, health: number }, result: { type: 'matchEnded', reason: EndReason, yourScore: number, opponentScore: number, result: 'win' | 'lose' | 'draw' } | null
+        onStatsChange: (score: number, health: number) => void, opponent: { score: number, health: number }, result: { type: 'matchEnded', reason: EndReason, yourScore: number, opponentScore: number, result: 'win' | 'lose' | 'draw' } | null,
+        onExit: () => void
     }
 
 export default function GameBoard(props: GameBoardProps) {
@@ -241,7 +242,7 @@ export default function GameBoard(props: GameBoardProps) {
                                 <p className="text-2xl">Result: {props.result?.result === 'win' ? 'You Win!' : props.result?.result === 'lose' ? 'You Lose!' : 'Draw'}</p>
                             </>
                         )}
-                        <button onClick={() => navigator('/')} className="bg-gray-500 hover:bg-gray-600 px-6 py-2 rounded-md font-bold">
+                        <button onClick={() =>{if (props.mode === 'match') props.onExit(); else navigator('/');}} className="bg-gray-500 hover:bg-gray-600 px-6 py-2 rounded-md font-bold">
                             Main Menu
                         </button>
                     </div>
