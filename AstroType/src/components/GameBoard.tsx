@@ -181,9 +181,16 @@ export default function GameBoard(props: GameBoardProps) {
     return (
         <div className="flex flex-col h-screen bg-slate-900">
             <div className="flex flex-col p-4 gap-4">
-                <div className="flex gap-4">
-                    <span className="text-white">Difficulty: {props.difficulty}</span>
-                    <span className="text-white">Score: {score}</span>
+                <div className="flex justify-between items-center">
+                    <div className="flex gap-4">
+                        <span className="text-white">Difficulty: {props.difficulty}</span>
+                        <span className="text-white">Score: {score}</span>
+                    </div>
+                    {props.mode === 'match' && (
+                        <div>
+                            <span className="text-white">Opponent Score: {props.opponent.score}</span>
+                        </div>
+                    )}
                 </div>
                 <div className="flex items-center gap-4 px-4">
                     <div className="flex-1">

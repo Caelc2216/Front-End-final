@@ -4,9 +4,9 @@
   "description": "",
   "main": "index.ts",
   "scripts": {
-    "dev": "node --watch index.ts",
-    "start": "node index.ts",
-    "typecheck": "tsc --noEmit"
+    "dev": "node --env-file=.env --watch index.ts",
+    "dev:live": "node --env-file=.env.live --watch index.ts",
+    "start": "node --env-file=.env index.ts"
   },
   "keywords": [],
   "author": "",
@@ -14,11 +14,13 @@
   "type": "module",
   "dependencies": {
     "cors": "^2.8.6",
+    "pg": "^8.23.1",
     "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.2",
     "typescript": "^7.0.2"
   }

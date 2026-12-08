@@ -3,6 +3,7 @@ import { useSocket } from "../hooks/useSocket";
 import { type Difficulty } from "../../../shared/difficulty";
 import spaceBg from '../assets/space.jpg'
 import { useNavigate } from "react-router";
+import { usePlayer } from "../hooks/usePlayer";
 
 
 type LobbyState =
@@ -16,6 +17,7 @@ export default function Private() {
     const [roomCode, setRoomCode] = useState<string>('')
     const [lobbyState, setLobbyState] = useState<LobbyState>({ phase: 'choose' })
     const navigate = useNavigate()
+    const player = usePlayer().player
     
 
     useEffect(() => {
@@ -55,6 +57,17 @@ export default function Private() {
         return unsubscribe
     }, [socket.subscribe])
 
+    if (!player) {
+        return (
+            <div className="flex items-center justify-center h-screen w-screen bg-cover" style={{ backgroundImage: `url(${spaceBg})` }}>
+                <div className="p-8 bg-gray-900 rounded-2xl">
+                    <h1 className="text-white text-[1.5rem] mb-4">You must choose a display name first!</h1>
+                    <button className="btn" onClick={() => navigate('/')}>Go to Home</button>
+                </div>
+            </div>
+        )
+    }
+
     return (
         <>
             {lobbyState.phase === 'choose' &&
@@ -67,9 +80,9 @@ export default function Private() {
                         <option value="medium">Medium</option>
                         <option value="hard">Hard</option>
                     </select>
-                    <button className="btn" onClick={() => socket.send({ type: 'createRoom', difficulty: difficulty })}>Create Lobby</button>
+                    <button className="btn" onClick={() => socket.send({ type: 'createRoom', difficulty: difficulty, playerId: player.id })}>Create Lobby</button>
                     <input className="bg-gray-500 w-[12rem] py-[0.5rem] px-[0.5rem] hover:bg-gray-600 text-white font-bold rounded-md" placeholder="Enter lobby code" onChange={(e) => setRoomCode(e.target.value.trim().toUpperCase())} value={roomCode} />
-                    <button className="btn" onClick={() => socket.send({ type: 'joinRoom', code: roomCode })} disabled={roomCode.length !== 6 || socket.status !== 'connected'}>Join Lobby</button>
+                    <button className="btn" onClick={() => socket.send({ type: 'joinRoom', code: roomCode, playerId: player.id })} disabled={roomCode.length !== 6 || socket.status !== 'connected'}>Join Lobby</button>
                 </div>
             }
             {lobbyState.phase === 'waiting' &&

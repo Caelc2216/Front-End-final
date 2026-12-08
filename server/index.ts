@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import cors from "cors";
 import { loadWords } from "./wordSource.ts";
 import { WORDS } from "./words.ts";
@@ -7,6 +7,7 @@ import { DIFFICULTY_SETTINGS, type Difficulty } from "../shared/difficulty.ts";
 import type { ClientMessage, ServerMessage } from "../shared/messages.ts";
 import { generateSchedule } from "./schedule.ts";
 import type { EndReason } from "../shared/messages.ts";
+import { pool } from "./db.ts";
 
 
 
@@ -17,18 +18,94 @@ loadWords().then(w => { words = w })
 setInterval(() => {
     loadWords().then(w => { words = w })
 }, 10 * 60 * 1000) // Refresh 10 minutes
+
+pool.query('select now()')
+    .then(result => console.log('DB connected at', result.rows[0].now))
+    .catch(err => console.error('DB connection failed:', err.message))
+
+function readJson(req: IncomingMessage): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+        let body = ''
+        req.on('data', chunk => { body += chunk })
+        req.on('end', () => {
+            try {
+                const json = JSON.parse(body)
+                resolve(json)
+            }
+            catch (err) {
+                reject(err)
+            }
+        })
+        req.on('error', reject)
+    })
+}
+
+// Writes a JSON response in one call, so every route ends the same way.
+function sendJson(res: ServerResponse, status: number, body: unknown) {
+    res.writeHead(status, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify(body))
+}
+
+const MAX_NAME_LENGTH = 20
+
 const server = createServer((req, res) => {
-    corsMiddleware(req, res, () => {
+    corsMiddleware(req, res, async () => {
         const url = new URL(req.url ?? '/', `http://${req.headers.host}`)
+
         if (url.pathname === '/api/words' && req.method === 'GET') {
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify(words));
-            return;
+            sendJson(res, 200, words)
+            return
         }
-        res.writeHead(404, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ "error": "Not Found" }));
-    });
-});
+        if (url.pathname === '/api/players' && req.method === 'POST') {
+            let json: unknown
+            try {
+                json = await readJson(req)
+            } catch {
+                sendJson(res, 400, { error: 'Invalid JSON' })
+                return
+            }
+            if (typeof json !== 'object' || json === null || !('displayName' in json) || typeof json.displayName !== 'string') {
+                sendJson(res, 400, { error: 'displayName must be a string' })
+                return
+            }
+            const displayName = json.displayName.trim()
+            if (displayName.length === 0 || displayName.length > MAX_NAME_LENGTH) {
+                sendJson(res, 400, { error: `displayName must be 1-${MAX_NAME_LENGTH} characters` })
+                return
+            }
+            try {
+                const result = await pool.query(
+                    'insert into astrotype.players (display_name) values ($1) returning id, display_name',
+                    [displayName]
+                )
+                const row = result.rows[0]
+                sendJson(res, 201, { id: row.id, displayName: row.display_name })
+            } catch (err) {
+                console.error('DB insert failed:', err)
+                sendJson(res, 500, { error: 'Database error' })
+            }
+            return
+        }
+        if (url.pathname === '/api/leaderboard' && req.method === 'GET') {
+            try {
+                pool.query(
+                    'select p.id, p.display_name, count(*)::int as wins from astrotype.matches m join astrotype.players p on p.id = m.winner_id group by p.id, p.display_name order by wins desc limit 10;')
+                    .then(result => {
+                        sendJson(res, 200, result.rows.map(row => ({
+                            id: row.id,
+                            displayName: row.display_name,
+                            wins: row.wins
+                        })))
+                    })
+            } catch (err) {
+                console.error('DB query failed:', err)
+                sendJson(res, 500, { error: 'Database error' })
+            }
+            return
+        }
+        sendJson(res, 404, { error: 'Not Found' })
+    })
+})
 
 const wss = new WebSocketServer({ server })
 
@@ -56,6 +133,7 @@ function leaveCurrentRoom(socket: WebSocket) {
         } else if (room.guest === socket) {
             currentRoom.delete(socket)
             room.guest = null
+            room.guestId = null
             send(room.host, { type: 'playerLeft' })
         }
     }
@@ -63,7 +141,9 @@ function leaveCurrentRoom(socket: WebSocket) {
 
 type Room = {
     host: WebSocket,
+    hostId: number,
     guest: WebSocket | null,
+    guestId: number | null,
     difficulty: Difficulty,
     matchState: { hostScore: number, hostHealth: number, guestScore: number, guestHealth: number, timerId: NodeJS.Timeout } | null
 }
@@ -71,6 +151,7 @@ const rooms: Record<string, Room> = {}
 const currentRoom = new Map<WebSocket, string>() // Maps a socket to the room code they are in
 
 function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
+    let winnerId: number | null = null
     const room = rooms[roomCode]
     if (!room || !room.matchState) {
         return
@@ -79,19 +160,23 @@ function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
     if (reason === 'opponentDisconnect' && leaver) {
         if (room.host === leaver) {
             send(room.guest!, { type: 'matchEnded', reason, yourScore: room.matchState.guestScore, opponentScore: room.matchState.hostScore, result: 'win' })
+            winnerId = room.guestId
         }
         else if (room.guest === leaver) {
             send(room.host, { type: 'matchEnded', reason, yourScore: room.matchState.hostScore, opponentScore: room.matchState.guestScore, result: 'win' })
+            winnerId = room.hostId
         }
     }
     else if (reason === 'health') {
         if (room.matchState.hostHealth <= 0) {
             send(room.host, { type: 'matchEnded', reason, yourScore: room.matchState.hostScore, opponentScore: room.matchState.guestScore, result: 'lose' })
             send(room.guest!, { type: 'matchEnded', reason, yourScore: room.matchState.guestScore, opponentScore: room.matchState.hostScore, result: 'win' })
+            winnerId = room.guestId
         }
         else if (room.matchState.guestHealth <= 0) {
             send(room.host, { type: 'matchEnded', reason, yourScore: room.matchState.hostScore, opponentScore: room.matchState.guestScore, result: 'win' })
             send(room.guest!, { type: 'matchEnded', reason, yourScore: room.matchState.guestScore, opponentScore: room.matchState.hostScore, result: 'lose' })
+            winnerId = room.hostId
         }
     }
     else if (reason === 'time') {
@@ -100,19 +185,23 @@ function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
         if (room.matchState.hostScore > room.matchState.guestScore) {
             hostResult = 'win'
             guestResult = 'lose'
+            winnerId = room.hostId
         }
         else if (room.matchState.hostScore < room.matchState.guestScore) {
             hostResult = 'lose'
             guestResult = 'win'
+            winnerId = room.guestId
         }
         else if (room.matchState.hostScore === room.matchState.guestScore) {
             if (room.matchState.hostHealth > room.matchState.guestHealth) {
                 hostResult = 'win'
                 guestResult = 'lose'
+                winnerId = room.hostId
             }
             else if (room.matchState.hostHealth < room.matchState.guestHealth) {
                 hostResult = 'lose'
                 guestResult = 'win'
+                winnerId = room.guestId
             }
             else {
                 hostResult = 'draw'
@@ -122,6 +211,12 @@ function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
         send(room.host, { type: 'matchEnded', reason, yourScore: room.matchState.hostScore, opponentScore: room.matchState.guestScore, result: hostResult })
         send(room.guest!, { type: 'matchEnded', reason, yourScore: room.matchState.guestScore, opponentScore: room.matchState.hostScore, result: guestResult })
     }
+    pool.query(
+        `insert into astrotype.matches
+       (player1_id, player2_id, player1_score, player2_score, difficulty, winner_id, end_reason, ended_at)
+     values ($1, $2, $3, $4, $5, $6, $7, now())`,
+        [room.hostId, room.guestId, room.matchState.hostScore, room.matchState.guestScore, room.difficulty, winnerId, reason]
+    ).catch(err => console.error('Failed to save match:', err))
     room.matchState = null
 }
 
@@ -142,7 +237,7 @@ wss.on('connection', (socket) => {
                     send(socket, { type: 'error', message: 'Room code already exists' })
                     return
                 }
-                rooms[code] = { host: socket, guest: null, difficulty: message.difficulty, matchState: null }
+                rooms[code] = { host: socket, hostId: message.playerId, guest: null, guestId: null, difficulty: message.difficulty, matchState: null }
                 send(socket, { type: 'roomCreated', code })
                 currentRoom.set(socket, code)
             }
@@ -171,6 +266,7 @@ wss.on('connection', (socket) => {
                     return
                 }
                 rooms[code].guest = socket
+                rooms[code].guestId = message.playerId
                 currentRoom.set(socket, code)
                 send(rooms[code].host, { type: 'playerJoined' })
                 send(socket, { type: 'roomJoined', code: code })
