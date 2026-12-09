@@ -52,6 +52,20 @@ export default function Home() {
         }
     })
 
+    const logout = useMutation({
+        mutationFn: async () => {
+            if (!session) throw new Error('Not logged in')
+            const res = await fetch(`${API_URL}/api/auth/logout`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.token}` }
+            })
+            if (!res.ok) throw new Error('Logout failed')
+        },
+        onSettled: () => {
+            setSession(null)
+        }
+    })
+
     return (
         <div className="bg-cover h-screen w-screen" style={{ backgroundImage: `url(${spaceBg})` }}>
             <div className="flex justify-end p-[2rem]">
@@ -81,7 +95,7 @@ export default function Home() {
                                 {rename.isError && <p className="text-red-500 mt-2">{rename.error instanceof Error ? rename.error.message : 'Failed to rename player'}</p>}
                                 <br />
                                 <div className="flex gap-[1rem]">
-                                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { setSession(null); setPlayerModal(false) }}>Sign Out</button>
+                                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { logout.mutate(); setPlayerModal(false)}} disabled={logout.isPending}>Sign Out</button>
                                     <button className="btn" onClick={() => setPlayerModal(false)}>Close</button>
                                 </div>
                             </>

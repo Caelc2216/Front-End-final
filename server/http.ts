@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "http"
 import { getWords } from "./wordStore.ts"
 import { pool } from "./db.ts"
-import { createSession, getPlayerIdFromRequest, verifyGoogleToken } from "./auth.ts"
+import { createSession, getPlayerIdFromRequest, getTokenFromRequest, verifyGoogleToken } from "./auth.ts"
 
 function readJson(req: IncomingMessage): Promise<unknown> {
     return new Promise((resolve, reject) => {
@@ -175,6 +175,22 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse) {
             return
         } catch (err) {
             console.error('Failed to fetch matches:', err)
+            sendJson(res, 500, { error: 'Database error' })
+            return
+        }
+    }
+    if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
+        const token = getTokenFromRequest(req)
+        if (!token) {
+            sendJson(res, 401, { error: 'Not signed in' })
+            return
+        }
+        try {
+            await pool.query('delete from astrotype.sessions where token = $1', [token])
+            sendJson(res, 200, { message: 'Logged out' })
+            return
+        } catch (err) {
+            console.error('Failed to log out:', err)
             sendJson(res, 500, { error: 'Database error' })
             return
         }

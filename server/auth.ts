@@ -34,10 +34,18 @@ export async function getPlayerIdFromToken(token: string): Promise<number | null
 }
 
 export async function getPlayerIdFromRequest(req: IncomingMessage): Promise<number | null> {
+    const token = getTokenFromRequest(req)
+    if (!token) {
+        return null
+    }
+    return getPlayerIdFromToken(token)
+}
+
+export function getTokenFromRequest(req: IncomingMessage): string | null {
     const header = req.headers.authorization
     if (!header || !header.startsWith('Bearer ')) {
         return null
     }
     const token = header.slice('Bearer '.length)
-    return getPlayerIdFromToken(token)
+    return token
 }

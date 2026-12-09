@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import GameBoard from "../components/GameBoard";
 import { isDifficulty } from "../../../shared/difficulty";
-const difficulty = new URLSearchParams(window.location.search).get('difficulty') || 'easy'
+import { useSearchParams } from "react-router";
+import { API_URL } from "../api";
 
-async function getWords(): Promise<string[]> {
-    const response = await fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/api/words?difficulty=${difficulty}`)
+async function getWords(difficulty: string): Promise<string[]> {
+    const response = await fetch(`${import.meta.env.VITE_API_URL ?? `${API_URL}/api/words?difficulty=${difficulty}`}`)
     if (!response.ok) {
         throw new Error(`Failed to fetch words: ${response.statusText}`)
     }
@@ -12,10 +13,12 @@ async function getWords(): Promise<string[]> {
 }
 
 export default function Game() {
-    const wordQuery = useQuery({queryKey: ['words', difficulty], queryFn: getWords, gcTime: 0})
-    const {data, isPending, isError} = wordQuery
+    const [searchParams] = useSearchParams()
+    const difficulty = searchParams.get('difficulty') ?? 'easy'
+    const wordQuery = useQuery({ queryKey: ['words', difficulty], queryFn: () => getWords(difficulty), gcTime: 0, enabled: isDifficulty(difficulty) })
+    const { data, isPending, isError } = wordQuery
     if (!isDifficulty(difficulty)) {
-        throw new Error(`Invalid difficulty: ${difficulty}`)
+        return <p>Unknown difficulty "{difficulty}".</p>
     }
 
 
