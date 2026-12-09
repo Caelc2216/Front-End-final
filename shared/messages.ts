@@ -1,8 +1,8 @@
 import type { Difficulty } from "./difficulty.ts";
 
 export type ClientMessage =
-    { type: 'createRoom', difficulty: Difficulty, playerId: number }
-    | { type: 'joinRoom', code: string, playerId: number }
+    { type: 'createRoom', difficulty: Difficulty, token: string | null }
+    | { type: 'joinRoom', code: string, token: string | null }
     | { type: 'leaveRoom' }
     | { type: 'startGame' }
     | { type: 'playerUpdate'; score: number, health: number }

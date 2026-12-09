@@ -111,9 +111,9 @@ const server = createServer((req, res) => {
                     returning id, display_name, avatar_url`,
                     [googleUser.googleId, googleUser.displayName.slice(0, 20), googleUser.avatarUrl]
                 )
-               const row = result.rows[0]
-               const token = await createSession(row.id)
-               sendJson(res, 200, { token, player: { id: row.id, displayName: row.display_name, avatarUrl: row.avatar_url } })
+                const row = result.rows[0]
+                const token = await createSession(row.id)
+                sendJson(res, 200, { token, player: { id: row.id, displayName: row.display_name, avatarUrl: row.avatar_url } })
             } catch (err) {
                 console.error('Login failed:', err)
                 sendJson(res, 500, { error: 'Database error' })
@@ -209,6 +209,7 @@ const currentRoom = new Map<WebSocket, string>() // Maps a socket to the room co
 
 function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
     let winnerId: number | null = null
+    let winnerSlot: 1 | 2 | null = null
     const room = rooms[roomCode]
     if (!room || !room.matchState) {
         return
@@ -218,10 +219,12 @@ function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
         if (room.host === leaver) {
             send(room.guest!, { type: 'matchEnded', reason, yourScore: room.matchState.guestScore, opponentScore: room.matchState.hostScore, result: 'win' })
             winnerId = room.guestId
+            winnerSlot = 2
         }
         else if (room.guest === leaver) {
             send(room.host, { type: 'matchEnded', reason, yourScore: room.matchState.hostScore, opponentScore: room.matchState.guestScore, result: 'win' })
             winnerId = room.hostId
+            winnerSlot = 1
         }
     }
     else if (reason === 'health') {
@@ -229,11 +232,13 @@ function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
             send(room.host, { type: 'matchEnded', reason, yourScore: room.matchState.hostScore, opponentScore: room.matchState.guestScore, result: 'lose' })
             send(room.guest!, { type: 'matchEnded', reason, yourScore: room.matchState.guestScore, opponentScore: room.matchState.hostScore, result: 'win' })
             winnerId = room.guestId
+            winnerSlot = 2
         }
         else if (room.matchState.guestHealth <= 0) {
             send(room.host, { type: 'matchEnded', reason, yourScore: room.matchState.hostScore, opponentScore: room.matchState.guestScore, result: 'win' })
             send(room.guest!, { type: 'matchEnded', reason, yourScore: room.matchState.guestScore, opponentScore: room.matchState.hostScore, result: 'lose' })
             winnerId = room.hostId
+            winnerSlot = 1
         }
     }
     else if (reason === 'time') {
@@ -243,22 +248,26 @@ function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
             hostResult = 'win'
             guestResult = 'lose'
             winnerId = room.hostId
+            winnerSlot = 1
         }
         else if (room.matchState.hostScore < room.matchState.guestScore) {
             hostResult = 'lose'
             guestResult = 'win'
             winnerId = room.guestId
+            winnerSlot = 2
         }
         else if (room.matchState.hostScore === room.matchState.guestScore) {
             if (room.matchState.hostHealth > room.matchState.guestHealth) {
                 hostResult = 'win'
                 guestResult = 'lose'
                 winnerId = room.hostId
+                winnerSlot = 1
             }
             else if (room.matchState.hostHealth < room.matchState.guestHealth) {
                 hostResult = 'lose'
                 guestResult = 'win'
                 winnerId = room.guestId
+                winnerSlot = 2
             }
             else {
                 hostResult = 'draw'
@@ -270,18 +279,33 @@ function endMatch(roomCode: string, reason: EndReason, leaver?: WebSocket) {
     }
     pool.query(
         `insert into astrotype.matches
-       (player1_id, player2_id, player1_score, player2_score, difficulty, winner_id, end_reason, ended_at)
-     values ($1, $2, $3, $4, $5, $6, $7, now())`,
-        [room.hostId, room.guestId, room.matchState.hostScore, room.matchState.guestScore, room.difficulty, winnerId, reason]
+   (player1_id, player2_id, player1_score, player2_score, difficulty, winner_id, winner_slot, end_reason, ended_at)
+ values ($1, $2, $3, $4, $5, $6, $7, $8, now())`,
+        [room.hostId, room.guestId, room.matchState.hostScore, room.matchState.guestScore, room.difficulty, winnerId, winnerSlot, reason]
     ).catch(err => console.error('Failed to save match:', err))
     room.matchState = null
 }
 
+async function resolvePlayer(token: string | null): Promise<number | null | undefined> {
+    if (token === null) return null
+    const id = await getPlayerIdFromToken(token)
+    return id ?? undefined
+}
+
 wss.on('connection', (socket) => {
-    socket.on('message', (data) => {
+    socket.on('message', async (data) => {
         try {
             const message: ClientMessage = JSON.parse(data.toString())
             if (message.type === 'createRoom') {
+                const playerId = await resolvePlayer(message.token)
+                if (playerId === undefined) {
+                    send(socket, { type: 'error', message: 'Session expired, please sign in again' })
+                    return
+                }
+                if (playerId === null) {
+                    send(socket, { type: 'error', message: 'You must be signed in to host a room' })
+                    return
+                }
                 if (currentRoom.has(socket)) {
                     send(socket, { type: 'error', message: 'You are already in a room' })
                     return
@@ -290,17 +314,17 @@ wss.on('connection', (socket) => {
                 while (code in rooms) {
                     code = Math.random().toString(36).substring(2, 8).toUpperCase()
                 }
-                if (code in rooms) {
-                    send(socket, { type: 'error', message: 'Room code already exists' })
-                    return
-                }
-                rooms[code] = { host: socket, hostId: message.playerId, guest: null, guestId: null, difficulty: message.difficulty, matchState: null }
-                send(socket, { type: 'roomCreated', code })
+                rooms[code] = { host: socket, hostId: playerId, guest: null, guestId: null, difficulty: message.difficulty, matchState: null }
                 currentRoom.set(socket, code)
+                send(socket, { type: 'roomCreated', code })
             }
             else if (message.type === 'joinRoom') {
-                let code = message.code.trim().toUpperCase()
-                // Handle joining a room
+                const code = message.code.trim().toUpperCase()
+                const playerId = await resolvePlayer(message.token)
+                if (playerId === undefined) {
+                    send(socket, { type: 'error', message: 'Session expired, please sign in again' })
+                    return
+                }
                 if (currentRoom.has(socket)) {
                     send(socket, { type: 'error', message: 'You are already in a room' })
                     return
@@ -313,20 +337,24 @@ wss.on('connection', (socket) => {
                     send(socket, { type: 'error', message: 'Room not found' })
                     return
                 }
-                // Add logic for joining a room
-                if (rooms[code].host === socket) {
+                const room = rooms[code]
+                if (room.host === socket) {
                     send(socket, { type: 'error', message: 'You cannot join your own room' })
                     return
                 }
-                if (rooms[code].guest !== null) {
+                if (playerId !== null && room.hostId === playerId) {
+                    send(socket, { type: 'error', message: 'You cannot play against yourself' })
+                    return
+                }
+                if (room.guest !== null) {
                     send(socket, { type: 'error', message: 'Room is already full' })
                     return
                 }
-                rooms[code].guest = socket
-                rooms[code].guestId = message.playerId
+                room.guest = socket
+                room.guestId = playerId
                 currentRoom.set(socket, code)
-                send(rooms[code].host, { type: 'playerJoined' })
-                send(socket, { type: 'roomJoined', code: code })
+                send(room.host, { type: 'playerJoined' })
+                send(socket, { type: 'roomJoined', code })
             }
             else if (message.type === 'leaveRoom') {
                 leaveCurrentRoom(socket)

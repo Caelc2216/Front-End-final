@@ -18,6 +18,7 @@ create table if not exists astrotype.matches (
     winner_id int references astrotype.players(id),
     ended_at timestamp,
     end_reason varchar(255),
+    winner_slot smallint check (winner_slot in (1, 2)),
     created_at timestamp default current_timestamp
 );
 

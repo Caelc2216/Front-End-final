@@ -57,7 +57,7 @@ export default function Home() {
             <div className="flex justify-end p-[2rem]">
                 <img src={session?.player.avatarUrl ?? 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y'} alt="Player Avatar" className="w-12 h-12 rounded-full mr-[1rem]" />
                 <button className="text-white text-[1.2rem] underline" onClick={() => setPlayerModal(true)}>
-                    {session ? session.player.displayName : 'Choose a name'}
+                    {session ? session.player.displayName : 'Login'}
                 </button>
             </div>
             {playerModal && (
