@@ -6,7 +6,9 @@ import { useNavigate } from "react-router"
 import { Background } from "../components/Background"
 import { useTheme } from "../hooks/useTheme"
 import { isThemeId, THEMES } from "../theme"
+import { Panel } from "../components/Panel"
 
+const FALLBACK_AVATAR = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y'
 
 type MatchHistoryEntry = {
     id: number,
@@ -14,8 +16,8 @@ type MatchHistoryEntry = {
     end_reason: EndReason,
     ended_at: string,
     my_score: number,
-    opponent_score: number | null
-    opponent_name: string | null
+    opponent_score: number
+    opponent_name: string
     result: 'win' | 'lose' | 'draw'
 }
 
@@ -39,15 +41,11 @@ export default function Profile() {
     const navigate = useNavigate()
     const { session, setSession } = usePlayer()
     const themeContext = useTheme()
-    const { data, isPending, isError } = useQuery({
+    const { data, isPending, isError, error } = useQuery({
         queryKey: ['matches', session?.player.id],
         queryFn: async (): Promise<MatchHistoryEntry[]> => {
             const response = await fetch(`${API_URL}/api/players/me/matches`, {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${session?.token}`
-                }
+                headers: { 'Authorization': `Bearer ${session?.token}` }
             })
             if (response.status === 401) {
                 setSession(null)
@@ -64,43 +62,66 @@ export default function Profile() {
         return null
     }
 
+    // Derived during render from the query data (no extra state needed)
+    const wins = data?.filter(m => m.result === 'win').length ?? 0
+    const losses = data?.filter(m => m.result === 'lose').length ?? 0
+    const draws = data?.filter(m => m.result === 'draw').length ?? 0
 
     return (
-        <Background>
-            <div className="flex justify-end">
-                <p className="text-white m-[1rem]">Background</p>
-                <select className="bg-gray-700 text-white rounded-md p-[0.5rem] m-[1rem]" value={themeContext.theme ?? 'space'} onChange={(e) => {
-                    const newTheme = e.target.value
-                    if (isThemeId(newTheme)) {
-                        themeContext.setTheme(newTheme)
-                    }
-                }}>
-                    {Object.entries(THEMES).map(([id, t]) => (
-                        <option key={id} value={id}>{t.label}</option>
-                    ))}
-                </select>
-            </div>
-            <div className="flex flex-col items-center justify-center h-screen text-white">
-                <h1 className="text-4xl font-bold mb-4">Profile</h1>
-                <div className="mb-4">
-                    <p className="text-lg">Welcome, {session.player.displayName}!</p>
-                </div>
-                <div>
-                    <h2 className="text-lg font-bold">Match History:</h2>
-                    {isPending && <p>Loading matches...</p>}
-                    {isError && <p>Error loading matches.</p>}
-                    {data && data.length === 0 && <p>No matches found.</p>}
+        <Background className="px-4 py-12">
+            <Panel className="mx-auto flex w-full max-w-4xl flex-col gap-6 text-white">
+                <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-4">
+                        <img
+                            src={session.player.avatarUrl ?? FALLBACK_AVATAR}
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                                if (e.currentTarget.src !== FALLBACK_AVATAR) e.currentTarget.src = FALLBACK_AVATAR
+                            }}
+                            alt=""
+                            className="h-16 w-16 rounded-full"
+                        />
+                        <div>
+                            <h1 className="text-3xl font-bold">{session.player.displayName}</h1>
+                            {data && <p className="text-gray-300">{wins}W · {losses}L · {draws}D</p>}
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="theme-select">Background</label>
+                        <select
+                            id="theme-select"
+                            className="rounded-md bg-gray-700 p-2 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                            value={themeContext.theme}
+                            onChange={(e) => {
+                                const newTheme = e.target.value
+                                if (isThemeId(newTheme)) {
+                                    themeContext.setTheme(newTheme)
+                                }
+                            }}
+                        >
+                            {Object.entries(THEMES).map(([id, t]) => (
+                                <option key={id} value={id}>{t.label}</option>
+                            ))}
+                        </select>
+                    </div>
+                </header>
+
+                <section className="flex flex-col gap-3" aria-labelledby="history-title">
+                    <h2 id="history-title" className="text-xl font-bold">Match History</h2>
+                    {isPending && <p role="status">Loading matches...</p>}
+                    {isError && <p role="alert" className="text-red-400">{error.message}</p>}
+                    {data && data.length === 0 && <p className="text-gray-300">No matches yet. Play a private match!</p>}
                     {data && data.length > 0 && (
                         <div className="w-full overflow-x-auto rounded-lg border border-gray-700">
                             <table className="w-full text-left text-sm">
                                 <thead className="bg-gray-800 text-xs uppercase tracking-wider text-gray-400">
                                     <tr>
-                                        <th className="px-4 py-3">Date</th>
-                                        <th className="px-4 py-3">Opponent</th>
-                                        <th className="hidden px-4 py-3 md:table-cell">Difficulty</th>
-                                        <th className="hidden px-4 py-3 md:table-cell">Ended By</th>
-                                        <th className="px-4 py-3 text-right">Score</th>
-                                        <th className="px-4 py-3 text-center">Result</th>
+                                        <th scope="col" className="px-4 py-3">Date</th>
+                                        <th scope="col" className="px-4 py-3">Opponent</th>
+                                        <th scope="col" className="hidden px-4 py-3 md:table-cell">Difficulty</th>
+                                        <th scope="col" className="hidden px-4 py-3 md:table-cell">Ended By</th>
+                                        <th scope="col" className="px-4 py-3 text-right">Score</th>
+                                        <th scope="col" className="px-4 py-3 text-center">Result</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-700">
@@ -109,9 +130,9 @@ export default function Profile() {
                                             <td className="px-4 py-3 text-gray-300">{new Date(match.ended_at).toLocaleDateString()}</td>
                                             <td className="px-4 py-3 font-medium">{match.opponent_name}</td>
                                             <td className="hidden px-4 py-3 capitalize md:table-cell">{match.difficulty}</td>
-                                            <td className="hidden px-4 py-3 text-gray-400 md:table-cell">{reasonLabel(match)}</td>
+                                            <td className="hidden px-4 py-3 text-gray-300 md:table-cell">{reasonLabel(match)}</td>
                                             <td className="px-4 py-3 text-right font-mono">
-                                                {match.my_score} <span className="text-gray-500">–</span> {match.opponent_score}
+                                                {match.my_score} <span className="text-gray-400" aria-label="to">–</span> {match.opponent_score}
                                             </td>
                                             <td className="px-4 py-3 text-center">
                                                 <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase ${RESULT_STYLES[match.result]}`}>
@@ -124,9 +145,10 @@ export default function Profile() {
                             </table>
                         </div>
                     )}
-                </div>
-                <button className="btn mt-[2rem]" onClick={() => navigate('/')}>Back to Home</button>
-            </div>
+                </section>
+
+                <button className="btn self-center" onClick={() => navigate('/')}>Back to Home</button>
+            </Panel>
         </Background>
     )
 }

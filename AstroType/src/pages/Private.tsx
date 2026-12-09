@@ -4,6 +4,7 @@ import { type Difficulty } from "../../../shared/difficulty";
 import { useNavigate } from "react-router";
 import { usePlayer } from "../hooks/usePlayer";
 import { Background } from "../components/Background";
+import { Panel } from "../components/Panel";
 
 
 type LobbyState =
@@ -63,45 +64,58 @@ export default function Private() {
     }, [socket.send])
 
     return (
-        <Background>
-            {lobbyState.phase === 'choose' &&
-                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen">
-                    <h1 className="text-green-500 font-bold text-[3rem] "> AstroType</h1>
-                    <p className="text-white text-[1.2rem]">Private Game Lobby</p>
-                    <p className="text-white text-[1.2rem]">Select difficulty to start playing!</p>
-                    <select className="bg-gray-500 w-[12rem] py-[0.5rem] hover:bg-gray-600 text-white font-bold rounded-md" onChange={(e) => setDifficulty(e.target.value as Difficulty)} value={difficulty}>
-                        <option value="easy">Easy</option>
-                        <option value="medium">Medium</option>
-                        <option value="hard">Hard</option>
-                    </select>
-                    <button className="btn" onClick={() => { socket.send({ type: 'createRoom', difficulty: difficulty, token: session?.token ?? null }); setError(null) }} disabled={!session || socket.status !== 'connected'}>Create Lobby</button>
-                    {!session && <p className="text-white text-[1.2rem]">You must be signed in to create a lobby</p>}
-                    {error && <p className="text-red-500 text-[1.2rem]">{error}</p>}
-                    <br></br>
-                    <p className="text-white text-[1.2rem]">Or join an existing lobby by entering the code below:</p>
-                    <input className="bg-gray-500 w-[12rem] py-[0.5rem] px-[0.5rem] hover:bg-gray-600 text-white font-bold rounded-md" placeholder="Enter lobby code" onChange={(e) => setRoomCode(e.target.value.trim().toUpperCase())} value={roomCode} />
-                    <button className="btn" onClick={() => { socket.send({ type: 'joinRoom', code: roomCode, token: session?.token ?? null }); setError(null) }} disabled={roomCode.length !== 6 || socket.status !== 'connected'}>Join Lobby</button>
-                </div>
-            }
-            {lobbyState.phase === 'waiting' &&
-                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen">
-                    <h1 className="text-green-500 font-bold text-[3rem] "> AstroType</h1>
-                    <p className="text-white text-[1.2rem]">Waiting for a player to join...</p>
-                    <p className="text-white text-[1.2rem]">Lobby Code: {lobbyState.code}</p>
-                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { socket.send({ type: 'leaveRoom' }); setLobbyState({ phase: 'choose' }) }}>Leave</button>
-                </div>
-            }
-            {lobbyState.phase === 'ready' &&
-                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen">
-                    <h1 className="text-green-500 font-bold text-[3rem] "> AstroType</h1>
-                    <p className="text-white text-[1.2rem]">Game is ready to start!</p>
-                    <p className="text-white text-[1.2rem]">Lobby Code: {lobbyState.code}</p>
-                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { socket.send({ type: 'leaveRoom' }); setLobbyState({ phase: 'choose' }) }}>Leave</button>
-                    {lobbyState.role === 'host' &&
-                        <button className="btn" disabled={lobbyState.role !== 'host'} onClick={() => { socket.send({ type: 'startGame' }) }}>Start Game</button>
-                    }
-                </div>
-            }
+        <Background className="flex items-center justify-center px-4 py-12">
+            <Panel className="w-full max-w-md text-white">
+                <h1 className="mb-4 text-center text-4xl font-bold text-green-500 sm:text-5xl">AstroType</h1>
+
+                {lobbyState.phase === 'choose' &&
+                    <div className="flex flex-col items-center gap-4 text-center">
+                        <h2 className="text-xl font-bold">Private Game Lobby</h2>
+                        <label htmlFor="private-difficulty" className="text-lg">Select difficulty to start playing!</label>
+                        <select id="private-difficulty" className="bg-gray-500 w-[12rem] py-2 px-2 hover:bg-gray-600 text-white font-bold rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" onChange={(e) => setDifficulty(e.target.value as Difficulty)} value={difficulty}>
+                            <option value="easy">Easy</option>
+                            <option value="medium">Medium</option>
+                            <option value="hard">Hard</option>
+                        </select>
+                        <button className="btn" onClick={() => { socket.send({ type: 'createRoom', difficulty: difficulty, token: session?.token ?? null }); setError(null) }} disabled={!session || socket.status !== 'connected'}>Create Lobby</button>
+                        {!session && <p className="text-gray-300">You must be signed in to create a lobby</p>}
+                        {error && <p role="alert" className="text-red-400">{error}</p>}
+
+                        <label htmlFor="lobby-code" className="mt-4 text-lg">Or join an existing lobby with its code:</label>
+                        <input
+                            id="lobby-code"
+                            className="bg-gray-500 w-[12rem] py-2 px-2 hover:bg-gray-600 text-white text-center font-mono font-bold tracking-widest uppercase rounded-md placeholder:text-gray-300 placeholder:tracking-normal placeholder:font-sans"
+                            placeholder="ABC123"
+                            maxLength={6}
+                            autoComplete="off"
+                            onChange={(e) => setRoomCode(e.target.value.trim().toUpperCase())}
+                            value={roomCode}
+                        />
+                        <button className="btn" onClick={() => { socket.send({ type: 'joinRoom', code: roomCode, token: session?.token ?? null }); setError(null) }} disabled={roomCode.length !== 6 || socket.status !== 'connected'}>Join Lobby</button>
+                        <button className="btn mt-4 bg-transparent border border-gray-500 hover:bg-gray-700" onClick={() => navigate('/')}>Back to Home</button>
+                    </div>
+                }
+                {lobbyState.phase === 'waiting' &&
+                    <div className="flex flex-col items-center gap-4 text-center">
+                        <p className="text-lg" role="status">Waiting for a player to join...</p>
+                        <p className="text-gray-300">Share this code with your opponent:</p>
+                        <p className="font-mono text-4xl font-bold tracking-widest select-all">{lobbyState.code}</p>
+                        <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { socket.send({ type: 'leaveRoom' }); setLobbyState({ phase: 'choose' }) }}>Leave</button>
+                    </div>
+                }
+                {lobbyState.phase === 'ready' &&
+                    <div className="flex flex-col items-center gap-4 text-center">
+                        <p className="text-lg" role="status">
+                            {lobbyState.role === 'host' ? 'Opponent joined! Start when ready.' : 'Joined! Waiting for the host to start...'}
+                        </p>
+                        <p className="font-mono text-4xl font-bold tracking-widest">{lobbyState.code}</p>
+                        {lobbyState.role === 'host' &&
+                            <button className="btn" onClick={() => { socket.send({ type: 'startGame' }) }}>Start Game</button>
+                        }
+                        <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { socket.send({ type: 'leaveRoom' }); setLobbyState({ phase: 'choose' }) }}>Leave</button>
+                    </div>
+                }
+            </Panel>
         </Background>
     )
 }

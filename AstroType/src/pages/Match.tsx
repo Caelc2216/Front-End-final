@@ -5,6 +5,7 @@ import GameBoard from "../components/GameBoard.tsx"
 import { useSocket } from "../hooks/useSocket.ts"
 import { DIFFICULTY_SETTINGS } from "../../../shared/difficulty.ts"
 import { Background } from "../components/Background.tsx"
+import { Panel } from "../components/Panel.tsx"
 
 export default function Match() {
     const message = useLocation().state as ServerMessage | undefined
@@ -43,26 +44,39 @@ export default function Match() {
 
     if (message?.type !== 'startGame') {
         return (
-            <div>
-                <h1>Error</h1>
-                <p>No game data available.</p>
-                <button onClick={() => navigate('/')}>Go Home</button>
-            </div>
+            <Background className="flex items-center justify-center px-4">
+                <Panel className="flex w-full max-w-md flex-col items-center gap-4 text-center text-white">
+                    <h1 className="text-2xl font-bold">No game data</h1>
+                    <p>This match isn't available. It may have ended, or the page was refreshed.</p>
+                    <button className="btn" onClick={() => navigate('/')}>Go Home</button>
+                </Panel>
+            </Background>
         )
     }
+
+    if (secLeft > 0) {
+        return (
+            <Background className="flex items-center justify-center px-4">
+                <Panel className="flex w-full max-w-md flex-col items-center gap-4 text-white">
+                    <h1 className="text-3xl font-bold">Match starting...</h1>
+                    <p className="capitalize">Difficulty: {message.difficulty}</p>
+                    <p>Duration: {message.duration} seconds</p>
+                    <p className="font-mono text-8xl font-bold" aria-live="polite">{secLeft}</p>
+                </Panel>
+            </Background>
+        )
+    }
+
     return (
-        <Background>
-            {secLeft > 0 &&
-                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen">
-                    <h3 className="text-white text-3xl font-bold">Match Starts in {message.countdown} seconds!</h3>
-                    <p className="text-white">Difficulty: {message.difficulty}</p>
-                    <p className="text-white">Game Duration: {message.duration} seconds</p>
-                    <div className="flex justify-center items-center w-20 h-20 rounded-full text-white text-2xl font-bold">
-                        <p className="text-white text-9xl">{secLeft}</p>
-                    </div>
-                </div>
-            }
-            {secLeft <= 0 && <GameBoard mode="match" difficulty={message.difficulty} durationSec={message.duration} meteors={message.meteors} opponent={{ score: opponentScore, health: opponentHealth }} result={result} onStatsChange={(score, health) => send({ type: 'playerUpdate', score, health })} onExit={() => { send({ type: 'leaveRoom' }); navigate('/'); }} />}
-        </Background>
+        <GameBoard
+            mode="match"
+            difficulty={message.difficulty}
+            durationSec={message.duration}
+            meteors={message.meteors}
+            opponent={{ score: opponentScore, health: opponentHealth }}
+            result={result}
+            onStatsChange={(score, health) => send({ type: 'playerUpdate', score, health })}
+            onExit={() => { send({ type: 'leaveRoom' }); navigate('/') }}
+        />
     )
 }

@@ -7,6 +7,7 @@ import { API_URL } from '../api.ts'
 import type { Player, Session } from '../context/PlayerContext.ts'
 import { GoogleLogin } from '@react-oauth/google'
 import { Background } from '../components/Background.tsx'
+import { Panel } from '../components/Panel.tsx'
 
 export default function Home() {
     const FALLBACK_AVATAR = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y'
@@ -16,6 +17,7 @@ export default function Home() {
     const { session, setSession } = usePlayer()
     const [displayName, setDisplayName] = useState(session?.player.displayName ?? '')
     const [playerModal, setPlayerModal] = useState(false)
+    const [googleError, setGoogleError] = useState<string | null>(null)
 
     const login = useMutation({
         mutationFn: async (idToken: string): Promise<Session> => {
@@ -24,11 +26,15 @@ export default function Home() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ credential: idToken })
             })
-            if (!res.ok) throw new Error('Login failed')
+            if (!res.ok) {
+                const body = await res.json().catch(() => null)
+                throw new Error(body?.error ?? 'Login failed')
+            }
             return res.json()
         },
         onSuccess: (data) => {
             setSession({ token: data.token, player: { id: data.player.id, displayName: data.player.displayName, avatarUrl: data.player.avatarUrl } })
+            setPlayerModal(false)
         }
     })
 
@@ -58,88 +64,116 @@ export default function Home() {
             if (!session) throw new Error('Not logged in')
             const res = await fetch(`${API_URL}/api/auth/logout`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.token}` }
+                headers: { 'Authorization': `Bearer ${session.token}` }
             })
             if (!res.ok) throw new Error('Logout failed')
         },
         onSettled: () => {
             setSession(null)
+            setPlayerModal(false)
         }
     })
 
+    function openPlayerModal() {
+        setDisplayName(session?.player.displayName ?? '')
+        setPlayerModal(true)
+    }
+
     return (
-        <Background>
-            <div className="flex justify-end p-[2rem]">
+        <Background className="flex flex-col px-4">
+            <div className="flex items-center justify-end gap-3 py-4 sm:p-8">
                 <img
                     src={session?.player.avatarUrl ?? FALLBACK_AVATAR}
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                         if (e.currentTarget.src !== FALLBACK_AVATAR) e.currentTarget.src = FALLBACK_AVATAR
                     }}
-                    alt="Player Avatar"
-                    className="w-12 h-12 rounded-full mr-[1rem]"
+                    alt=""
+                    className="w-12 h-12 rounded-full"
                 />
-                <button className="text-white text-[1.2rem] underline" onClick={() => setPlayerModal(true)}>
+                <button className="text-white text-lg underline rounded focus-visible:outline-2 focus-visible:outline-white" onClick={openPlayerModal}>
                     {session ? session.player.displayName : 'Login'}
                 </button>
             </div>
             {playerModal && (
-                <div className="fixed inset-0 flex items-center justify-center bg-opacity-50">
-                    <div className="p-[2rem] bg-gray-900 rounded-2xl">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={() => setPlayerModal(false)}>
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="player-modal-title"
+                        className="w-full max-w-md rounded-2xl bg-gray-900 p-6 sm:p-8 text-white"
+                        onClick={(e) => e.stopPropagation()}
+                    >
                         {session ? (
-                            <>
-                                <div className="flex items-center justify-center mb-[1rem]">
-                                    <h2 className="text-white text-[1.5rem] mb-4">Playing as {session.player.displayName}</h2>
-                                    <button className="btn w-auto px-4 mx-[2rem]" onClick={() => navigate('/profile')}>View Profile</button>
+                            <div className="flex flex-col gap-4">
+                                <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
+                                    <h2 id="player-modal-title" className="text-2xl">Playing as {session.player.displayName}</h2>
+                                    <button className="btn w-auto px-4" onClick={() => navigate('/profile')}>View Profile</button>
                                 </div>
-                                <form onSubmit={(e) => {
+                                <form className="flex flex-col items-center gap-2 sm:flex-row" onSubmit={(e) => {
                                     e.preventDefault()
                                     rename.mutate(displayName)
                                 }}>
-                                    <input type="text" placeholder="display name" className="bg-gray-700 text-white p-[0.5rem] rounded-md mb-4" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-                                    <button className="btn" type="submit" disabled={rename.isPending}>
+                                    <label htmlFor="display-name" className="sr-only">Display name</label>
+                                    <input
+                                        id="display-name"
+                                        type="text"
+                                        placeholder="Display name"
+                                        maxLength={20}
+                                        className="w-full flex-1 rounded-md bg-gray-700 p-2 text-white"
+                                        value={displayName}
+                                        onChange={(e) => setDisplayName(e.target.value)}
+                                    />
+                                    <button className="btn w-auto px-4" type="submit" disabled={rename.isPending}>
                                         Update
                                     </button>
                                 </form>
-                                {rename.isError && <p className="text-red-500 mt-2">{rename.error instanceof Error ? rename.error.message : 'Failed to rename player'}</p>}
-                                <br />
-                                <div className="flex gap-[1rem]">
-                                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { logout.mutate(); setPlayerModal(false) }} disabled={logout.isPending}>Sign Out</button>
+                                {rename.isError && <p role="alert" className="text-red-400">{rename.error.message}</p>}
+                                <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+                                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => logout.mutate()} disabled={logout.isPending}>Sign Out</button>
                                     <button className="btn" onClick={() => setPlayerModal(false)}>Close</button>
                                 </div>
-                            </>
+                            </div>
                         ) : (
-                            <>
-                                <GoogleLogin onSuccess={(credentialResponse) => {
-                                    if (credentialResponse.credential) {
-                                        login.mutate(credentialResponse.credential)
-                                        setPlayerModal(false)
-                                    }
-                                }} onError={() => {
-                                    alert('Login Failed')
-                                }} />
-                                {login.isError && <p className="text-red-500 mt-2">{login.error instanceof Error ? login.error.message : 'Login failed'}</p>}
-                                <button className="btn mt-4" onClick={() => setPlayerModal(false)}>Cancel</button>
-
-                            </>
+                            <div className="flex flex-col items-center gap-4">
+                                <h2 id="player-modal-title" className="text-2xl">Sign in</h2>
+                                <GoogleLogin
+                                    onSuccess={(credentialResponse) => {
+                                        setGoogleError(null)
+                                        if (credentialResponse.credential) {
+                                            login.mutate(credentialResponse.credential)
+                                        }
+                                    }}
+                                    onError={() => setGoogleError('Google sign-in failed. Please try again.')}
+                                />
+                                {login.isPending && <p role="status">Signing in...</p>}
+                                {login.isError && <p role="alert" className="text-red-400">{login.error.message}</p>}
+                                {googleError && <p role="alert" className="text-red-400">{googleError}</p>}
+                                <button className="btn" onClick={() => setPlayerModal(false)}>Cancel</button>
+                            </div>
                         )}
                     </div>
                 </div>
-            )
-            }
-            <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center">
-                <h1 className="text-green-500 font-bold text-[3rem] "> AstroType</h1>
-                <p className="text-white text-[1.2rem]">Status: {status == 'connected' ? <span className="text-green-500">Connected</span> : <span className="text-red-500">Disconnected</span>}</p>
-                <p className="text-white text-[1.2rem]">Select difficulty to start playing!</p>
-                <select className="bg-gray-500 w-[12rem] py-[0.5rem] hover:bg-gray-600 text-white font-bold rounded-md" onChange={(e) => setDifficulty(e.target.value)} value={difficulty}>
-                    <option value="easy">Easy</option>
-                    <option value="medium">Medium</option>
-                    <option value="hard">Hard</option>
-                </select>
-                <button className="btn" onClick={() => navigate(`/game?difficulty=${difficulty}`)}>Play</button>
-                <button className="btn" onClick={() => navigate(`/private`)}>Private</button>
-                <button className="btn" onClick={() => navigate('/leaderboard')}>Leaderboard</button>
-            </div>
+            )}
+            <main className="flex flex-1 items-center justify-center pb-16">
+                <Panel className="w-full max-w-md">
+                    <div className="flex flex-col items-center gap-4 text-white">
+                        <h1 className="text-green-500 font-bold text-4xl sm:text-5xl">AstroType</h1>
+                        <p className="text-lg" role="status">
+                            Status: {status === 'connected' ? <span className="text-green-400">Connected</span> : <span className="text-red-400">Disconnected</span>}
+                        </p>
+                        <label htmlFor="difficulty" className="text-lg">Select difficulty to start playing!</label>
+                        <select id="difficulty" className="bg-gray-500 w-[12rem] py-2 px-2 hover:bg-gray-600 text-white font-bold rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" onChange={(e) => setDifficulty(e.target.value)} value={difficulty}>
+                            <option value="easy">Easy</option>
+                            <option value="medium">Medium</option>
+                            <option value="hard">Hard</option>
+                        </select>
+                        <button className="btn" onClick={() => navigate(`/game?difficulty=${difficulty}`)}>Play</button>
+                        <button className="btn" onClick={() => navigate('/private')}>Private</button>
+                        <button className="btn" onClick={() => navigate('/leaderboard')}>Leaderboard</button>
+                    </div>
+                </Panel>
+            </main>
         </Background>
     )
 }
