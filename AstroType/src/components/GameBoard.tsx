@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { createMeteor, matchLength, type Meteor } from '../types/Meteor'
 import MeteorSprite from './MeteorSprite'
-import spaceBg from '../assets/space.jpg'
-import pinkSpaceBg from '../assets/pink-space.jpg'
 import { useNavigate } from 'react-router'
 import { DIFFICULTY_SETTINGS } from '../../../shared/difficulty.ts'
 import type { Difficulty } from "../../../shared/difficulty.ts";
 import type { EndReason, ScheduledMeteor } from '../../../shared/messages.ts'
+import { useTheme } from '../hooks/useTheme.ts'
+import { THEMES } from '../theme.ts'
 
 const DAMAGE = { small: 5, medium: 10, large: 20 }
 const POINTS = { small: 10, medium: 20, large: 40 }
@@ -20,8 +20,7 @@ type GameBoardProps =
     }
 
 export default function GameBoard(props: GameBoardProps) {
-    const theme = 'space' // TODO: add theme selection
-    // const [theme, setTheme] = useState<'space' | 'pink-space'>('space')
+    const theme = useTheme().theme
     const meteorsRef = useRef<Meteor[]>([])
     const [meteors, setMeteors] = useState<Meteor[]>([])
     const settings = DIFFICULTY_SETTINGS[props.difficulty]
@@ -29,9 +28,9 @@ export default function GameBoard(props: GameBoardProps) {
     const [health, setHealth] = useState(settings.health)
     const [score, setScore] = useState(0)
     const healthRef = useRef(settings.health)
-    const [gameOver, setGameOver] = useState(false)
     const [timeLeft, setTimeLeft] = useState(props.mode === 'match' ? props.durationSec : 0)
-    const [endReason, setEndReason] = useState<EndReason | null>(null)
+    const [localGameOver, setLocalGameOver] = useState(false)
+    const [localEndReason, setLocalEndReason] = useState<EndReason | null>(null)
     const stoppedRef = useRef(false)
     const inputRef = useRef(input)
 
@@ -44,7 +43,7 @@ export default function GameBoard(props: GameBoardProps) {
     }
 
     function updateInput(value: string) {
-        if (gameOver) return
+        if (localGameOver) return
         inputRef.current = value
         setInput(value)
     }
@@ -82,8 +81,8 @@ export default function GameBoard(props: GameBoardProps) {
             setTimeLeft(Math.max(0, Math.ceil(remainingTime / 1000)))
 
             if (remainingTime <= 0) {
-                setGameOver(true)
-                setEndReason('time')
+                setLocalGameOver(true)
+                setLocalEndReason('time')
                 return
             }
 
@@ -110,8 +109,8 @@ export default function GameBoard(props: GameBoardProps) {
                 if (healthRef.current <= 0) {
                     healthRef.current = 0
                     setHealth(0)
-                    setGameOver(true)
-                    setEndReason('health')
+                    setLocalGameOver(true)
+                    setLocalEndReason('health')
                     return
                 }
                 setHealth(healthRef.current)
@@ -128,12 +127,12 @@ export default function GameBoard(props: GameBoardProps) {
     }, [])
 
     const p_result = props.mode === 'match' ? props.result : null
+    const gameOver = localGameOver || p_result !== null
+    const endReason = p_result?.reason ?? localEndReason
 
     useEffect(() => {
         if (p_result) {
             stoppedRef.current = true
-            setGameOver(true)
-            setEndReason(p_result.reason)
         }
     }, [p_result])
 
@@ -215,7 +214,7 @@ export default function GameBoard(props: GameBoardProps) {
                     )}
                 </div>
             </div>
-            <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `url(${theme === 'space' ? spaceBg : pinkSpaceBg})`, backgroundSize: 'cover' }}>
+            <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `url(${THEMES[theme].image})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
                 {meteors.map(m => (
                     <MeteorSprite key={m.id} meteor={m} typed={m.id === target?.id ? input : ''} />
                 ))}
@@ -242,7 +241,7 @@ export default function GameBoard(props: GameBoardProps) {
                                 <p className="text-2xl">Result: {props.result?.result === 'win' ? 'You Win!' : props.result?.result === 'lose' ? 'You Lose!' : 'Draw'}</p>
                             </>
                         )}
-                        <button onClick={() =>{if (props.mode === 'match') props.onExit(); else navigator('/');}} className="bg-gray-500 hover:bg-gray-600 px-6 py-2 rounded-md font-bold">
+                        <button onClick={() => { if (props.mode === 'match') props.onExit(); else navigator('/'); }} className="bg-gray-500 hover:bg-gray-600 px-6 py-2 rounded-md font-bold">
                             Main Menu
                         </button>
                     </div>

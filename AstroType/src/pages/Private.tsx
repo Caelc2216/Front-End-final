@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useSocket } from "../hooks/useSocket";
 import { type Difficulty } from "../../../shared/difficulty";
-import spaceBg from '../assets/space.jpg'
 import { useNavigate } from "react-router";
 import { usePlayer } from "../hooks/usePlayer";
+import { Background } from "../components/Background";
 
 
 type LobbyState =
@@ -63,9 +63,9 @@ export default function Private() {
     }, [socket.send])
 
     return (
-        <>
+        <Background>
             {lobbyState.phase === 'choose' &&
-                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen" style={{ backgroundImage: `url(${spaceBg})` }}>
+                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen">
                     <h1 className="text-green-500 font-bold text-[3rem] "> AstroType</h1>
                     <p className="text-white text-[1.2rem]">Private Game Lobby</p>
                     <p className="text-white text-[1.2rem]">Select difficulty to start playing!</p>
@@ -84,7 +84,7 @@ export default function Private() {
                 </div>
             }
             {lobbyState.phase === 'waiting' &&
-                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen" style={{ backgroundImage: `url(${spaceBg})` }}>
+                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen">
                     <h1 className="text-green-500 font-bold text-[3rem] "> AstroType</h1>
                     <p className="text-white text-[1.2rem]">Waiting for a player to join...</p>
                     <p className="text-white text-[1.2rem]">Lobby Code: {lobbyState.code}</p>
@@ -92,7 +92,7 @@ export default function Private() {
                 </div>
             }
             {lobbyState.phase === 'ready' &&
-                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen" style={{ backgroundImage: `url(${spaceBg})` }}>
+                <div className="flex items-center flex-col gap-[1rem] p-[2rem] justify-center bg-cover h-screen w-screen">
                     <h1 className="text-green-500 font-bold text-[3rem] "> AstroType</h1>
                     <p className="text-white text-[1.2rem]">Game is ready to start!</p>
                     <p className="text-white text-[1.2rem]">Lobby Code: {lobbyState.code}</p>
@@ -102,6 +102,6 @@ export default function Private() {
                     }
                 </div>
             }
-        </>
+        </Background>
     )
 }

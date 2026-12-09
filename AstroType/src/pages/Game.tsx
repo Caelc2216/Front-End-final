@@ -3,9 +3,10 @@ import GameBoard from "../components/GameBoard";
 import { isDifficulty } from "../../../shared/difficulty";
 import { useSearchParams } from "react-router";
 import { API_URL } from "../api";
+import { Background } from "../components/Background";
 
 async function getWords(difficulty: string): Promise<string[]> {
-    const response = await fetch(`${import.meta.env.VITE_API_URL ?? `${API_URL}/api/words?difficulty=${difficulty}`}`)
+    const response = await fetch(`${API_URL}/api/words?difficulty=${difficulty}`)
     if (!response.ok) {
         throw new Error(`Failed to fetch words: ${response.statusText}`)
     }
@@ -23,10 +24,10 @@ export default function Game() {
 
 
     return (
-        <>
-            {isPending && <p>Loading words...</p>}
-            {isError && <p>Error loading words.</p>}
+        <Background>
+            {isPending && <p className="text-white">Loading words...</p>}
+            {isError && <p className="text-white">Error loading words.</p>}
             {!isPending && !isError && <GameBoard mode="solo" words={data} difficulty={difficulty} />}
-        </>
+        </Background>
     )
 }

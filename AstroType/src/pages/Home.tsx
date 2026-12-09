@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router'
-import spaceBg from '../assets/space.jpg'
 import { useState } from 'react'
 import { useSocket } from '../hooks/useSocket'
 import { useMutation } from '@tanstack/react-query'
@@ -7,8 +6,10 @@ import { usePlayer } from '../hooks/usePlayer'
 import { API_URL } from '../api.ts'
 import type { Player, Session } from '../context/PlayerContext.ts'
 import { GoogleLogin } from '@react-oauth/google'
+import { Background } from '../components/Background.tsx'
 
 export default function Home() {
+    const FALLBACK_AVATAR = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y'
     const navigate = useNavigate()
     const [difficulty, setDifficulty] = useState('easy')
     const status = useSocket().status
@@ -67,9 +68,17 @@ export default function Home() {
     })
 
     return (
-        <div className="bg-cover h-screen w-screen" style={{ backgroundImage: `url(${spaceBg})` }}>
+        <Background>
             <div className="flex justify-end p-[2rem]">
-                <img src={session?.player.avatarUrl ?? 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y'} alt="Player Avatar" className="w-12 h-12 rounded-full mr-[1rem]" />
+                <img
+                    src={session?.player.avatarUrl ?? FALLBACK_AVATAR}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                        if (e.currentTarget.src !== FALLBACK_AVATAR) e.currentTarget.src = FALLBACK_AVATAR
+                    }}
+                    alt="Player Avatar"
+                    className="w-12 h-12 rounded-full mr-[1rem]"
+                />
                 <button className="text-white text-[1.2rem] underline" onClick={() => setPlayerModal(true)}>
                     {session ? session.player.displayName : 'Login'}
                 </button>
@@ -95,7 +104,7 @@ export default function Home() {
                                 {rename.isError && <p className="text-red-500 mt-2">{rename.error instanceof Error ? rename.error.message : 'Failed to rename player'}</p>}
                                 <br />
                                 <div className="flex gap-[1rem]">
-                                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { logout.mutate(); setPlayerModal(false)}} disabled={logout.isPending}>Sign Out</button>
+                                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { logout.mutate(); setPlayerModal(false) }} disabled={logout.isPending}>Sign Out</button>
                                     <button className="btn" onClick={() => setPlayerModal(false)}>Close</button>
                                 </div>
                             </>
@@ -131,6 +140,6 @@ export default function Home() {
                 <button className="btn" onClick={() => navigate(`/private`)}>Private</button>
                 <button className="btn" onClick={() => navigate('/leaderboard')}>Leaderboard</button>
             </div>
-        </div >
+        </Background>
     )
 }

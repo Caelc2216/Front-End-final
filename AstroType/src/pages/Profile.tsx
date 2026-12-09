@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query"
 import type { EndReason } from "../../../shared/messages"
 import { usePlayer } from "../hooks/usePlayer"
 import { API_URL } from "../api"
-import spaceBg from '../assets/space.jpg'
 import { useNavigate } from "react-router"
+import { Background } from "../components/Background"
+import { useTheme } from "../hooks/useTheme"
+import { isThemeId, THEMES } from "../theme"
 
 
 type MatchHistoryEntry = {
@@ -36,6 +38,7 @@ function reasonLabel(match: MatchHistoryEntry) {
 export default function Profile() {
     const navigate = useNavigate()
     const { session, setSession } = usePlayer()
+    const themeContext = useTheme()
     const { data, isPending, isError } = useQuery({
         queryKey: ['matches', session?.player.id],
         queryFn: async (): Promise<MatchHistoryEntry[]> => {
@@ -63,8 +66,20 @@ export default function Profile() {
 
 
     return (
-        <div className="bg-cover h-screen w-screen" style={{ backgroundImage: `url(${spaceBg})` }}>
-
+        <Background>
+            <div className="flex justify-end">
+                <p className="text-white m-[1rem]">Background</p>
+                <select className="bg-gray-700 text-white rounded-md p-[0.5rem] m-[1rem]" value={themeContext.theme ?? 'space'} onChange={(e) => {
+                    const newTheme = e.target.value
+                    if (isThemeId(newTheme)) {
+                        themeContext.setTheme(newTheme)
+                    }
+                }}>
+                    {Object.entries(THEMES).map(([id, t]) => (
+                        <option key={id} value={id}>{t.label}</option>
+                    ))}
+                </select>
+            </div>
             <div className="flex flex-col items-center justify-center h-screen text-white">
                 <h1 className="text-4xl font-bold mb-4">Profile</h1>
                 <div className="mb-4">
@@ -110,9 +125,8 @@ export default function Profile() {
                         </div>
                     )}
                 </div>
-            <button className="btn mt-[2rem]" onClick={() => navigate('/')}>Back to Home</button>
+                <button className="btn mt-[2rem]" onClick={() => navigate('/')}>Back to Home</button>
             </div>
-        </div>
-
+        </Background>
     )
 }

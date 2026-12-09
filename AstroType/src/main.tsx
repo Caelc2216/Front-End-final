@@ -7,6 +7,7 @@ import './index.css'
 import { SocketProvider } from './context/SocketProvider.tsx'
 import { PlayerProvider } from './context/PlayerProvider.tsx'
 import { GoogleOAuthProvider } from '@react-oauth/google'
+import { ThemeContextProvider } from './context/ThemeContextProvider.tsx'
 
 
 const queryClient = new QueryClient()
@@ -15,13 +16,15 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
-        <PlayerProvider>
-          <SocketProvider>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
-          </SocketProvider>
-        </PlayerProvider>
+        <ThemeContextProvider>
+          <PlayerProvider>
+            <SocketProvider>
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </SocketProvider>
+          </PlayerProvider>
+        </ThemeContextProvider>
       </GoogleOAuthProvider>
     </QueryClientProvider>
   </StrictMode>,

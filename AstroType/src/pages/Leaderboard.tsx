@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import spaceBg from '../assets/space.jpg'
 import { useNavigate } from 'react-router'
 import { API_URL } from '../api'
+import { Background } from '../components/Background'
 
 type LeaderboardEntry = { id: number, displayName: string, wins: number }
 
@@ -17,7 +17,7 @@ export default function Leaderboard() {
     })
 
     return (
-        <div className="flex flex-col items-center justify-center h-screen" style={{ backgroundImage: `url(${spaceBg})`, backgroundSize: 'cover' }}>
+        <Background>
             <h1 className="text-4xl font-bold text-white">Leaderboard</h1>
             {isPending && <p className="text-white">Loading...</p>}
             {isError && <p className="text-white">Error loading leaderboard.</p>}
@@ -49,6 +49,6 @@ export default function Leaderboard() {
                 </div>
             )}
             <button className="bg-gray-500 w-[12rem] py-[0.5rem] hover:bg-gray-600 text-white font-bold rounded-md mt-4" onClick={() => navigator('/')}>Back to Home</button>
-        </div>
+        </Background>
     )
 }
