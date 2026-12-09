@@ -93,6 +93,7 @@ export default function Home() {
                                 alert('Login Failed')
                             }} />
                             {login.isError && <p className="text-red-500 mt-2">{login.error instanceof Error ? login.error.message : 'Login failed'}</p>}
+                            <button className="btn mt-4" onClick={() => setPlayerModal(false)}>Cancel</button>
 
                         </>
                         )}
