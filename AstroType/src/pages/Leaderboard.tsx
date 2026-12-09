@@ -21,22 +21,27 @@ export default function Leaderboard() {
             <h1 className="text-4xl font-bold text-white">Leaderboard</h1>
             {isPending && <p className="text-white">Loading...</p>}
             {isError && <p className="text-white">Error loading leaderboard.</p>}
-            {data && (
-                <div className="mt-4 px-[4rem] py-4 bg-gray-800 rounded-lg">
-                    <table className="table-auto mt-4 bg-gray-800 text-white rounded-lg">
-                        <thead>
+            {data && data.length === 0 && (
+                <p className="mt-4 text-gray-300">No matches played yet. Be the first!</p>
+            )}
+            {data && data.length > 0 && (
+                <div className="mt-6 w-full max-w-md overflow-x-auto rounded-lg border border-gray-700">
+                    <table className="w-full text-left text-sm text-white">
+                        <thead className="bg-gray-800 text-xs uppercase tracking-wider text-gray-400">
                             <tr>
-                                <th className="px-4 py-2">Rank</th>
-                                <th className="px-4 py-2">Player</th>
-                                <th className="px-4 py-2">Wins</th>
+                                <th className="px-4 py-3 text-center">Rank</th>
+                                <th className="px-4 py-3">Player</th>
+                                <th className="px-4 py-3 text-right">Wins</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            {data.map((entry: LeaderboardEntry, index: number) => (
-                                <tr key={entry.id}>
-                                    <td className="border px-4 py-2">{index + 1}</td>
-                                    <td className="border px-4 py-2">{entry.displayName}</td>
-                                    <td className="border px-4 py-2">{entry.wins}</td>
+                        <tbody className="divide-y divide-gray-700">
+                            {data.map((entry, index) => (
+                                <tr key={entry.id} className="bg-gray-900/60 transition-colors hover:bg-gray-800">
+                                    <td className="px-4 py-3 text-center">
+                                            {index + 1}
+                                    </td>
+                                    <td className="px-4 py-3 font-medium">{entry.displayName}</td>
+                                    <td className="px-4 py-3 text-right font-mono">{entry.wins}</td>
                                 </tr>
                             ))}
                         </tbody>

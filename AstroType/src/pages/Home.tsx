@@ -65,7 +65,10 @@ export default function Home() {
                     <div className="p-[2rem] bg-gray-900 rounded-2xl">
                         {session ? (
                             <>
-                                <h2 className="text-white text-[1.5rem] mb-4">Playing as {session.player.displayName}</h2>
+                                <div className="flex items-center justify-center mb-[1rem]">
+                                    <h2 className="text-white text-[1.5rem] mb-4">Playing as {session.player.displayName}</h2>
+                                    <button className="btn w-auto px-4 mx-[2rem]" onClick={() => navigate('/profile')}>View Profile</button>
+                                </div>
                                 <form onSubmit={(e) => {
                                     e.preventDefault()
                                     rename.mutate(displayName)
@@ -78,24 +81,24 @@ export default function Home() {
                                 {rename.isError && <p className="text-red-500 mt-2">{rename.error instanceof Error ? rename.error.message : 'Failed to rename player'}</p>}
                                 <br />
                                 <div className="flex gap-[1rem]">
-                                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => setSession(null)}>Sign Out</button>
+                                    <button className="btn bg-red-700 hover:bg-red-900" onClick={() => { setSession(null); setPlayerModal(false) }}>Sign Out</button>
                                     <button className="btn" onClick={() => setPlayerModal(false)}>Close</button>
                                 </div>
                             </>
                         ) : (
-                        <>
-                            <GoogleLogin onSuccess={(credentialResponse) => {
-                                if (credentialResponse.credential) {
-                                    login.mutate(credentialResponse.credential)
-                                    setPlayerModal(false)
-                                }
-                            }} onError={() => {
-                                alert('Login Failed')
-                            }} />
-                            {login.isError && <p className="text-red-500 mt-2">{login.error instanceof Error ? login.error.message : 'Login failed'}</p>}
-                            <button className="btn mt-4" onClick={() => setPlayerModal(false)}>Cancel</button>
+                            <>
+                                <GoogleLogin onSuccess={(credentialResponse) => {
+                                    if (credentialResponse.credential) {
+                                        login.mutate(credentialResponse.credential)
+                                        setPlayerModal(false)
+                                    }
+                                }} onError={() => {
+                                    alert('Login Failed')
+                                }} />
+                                {login.isError && <p className="text-red-500 mt-2">{login.error instanceof Error ? login.error.message : 'Login failed'}</p>}
+                                <button className="btn mt-4" onClick={() => setPlayerModal(false)}>Cancel</button>
 
-                        </>
+                            </>
                         )}
                     </div>
                 </div>

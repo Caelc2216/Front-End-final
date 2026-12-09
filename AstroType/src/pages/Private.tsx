@@ -74,13 +74,13 @@ export default function Private() {
                         <option value="medium">Medium</option>
                         <option value="hard">Hard</option>
                     </select>
-                    <button className="btn" onClick={() => { socket.send({ type: 'createRoom', difficulty: difficulty, token: session?.token ?? null }), setError(null) }} disabled={!session || socket.status !== 'connected'}>Create Lobby</button>
+                    <button className="btn" onClick={() => { socket.send({ type: 'createRoom', difficulty: difficulty, token: session?.token ?? null }); setError(null) }} disabled={!session || socket.status !== 'connected'}>Create Lobby</button>
                     {!session && <p className="text-white text-[1.2rem]">You must be signed in to create a lobby</p>}
                     {error && <p className="text-red-500 text-[1.2rem]">{error}</p>}
                     <br></br>
                     <p className="text-white text-[1.2rem]">Or join an existing lobby by entering the code below:</p>
                     <input className="bg-gray-500 w-[12rem] py-[0.5rem] px-[0.5rem] hover:bg-gray-600 text-white font-bold rounded-md" placeholder="Enter lobby code" onChange={(e) => setRoomCode(e.target.value.trim().toUpperCase())} value={roomCode} />
-                    <button className="btn" onClick={() => { socket.send({ type: 'joinRoom', code: roomCode, token: session?.token ?? null }), setError(null) }} disabled={roomCode.length !== 6 || socket.status !== 'connected'}>Join Lobby</button>
+                    <button className="btn" onClick={() => { socket.send({ type: 'joinRoom', code: roomCode, token: session?.token ?? null }); setError(null) }} disabled={roomCode.length !== 6 || socket.status !== 'connected'}>Join Lobby</button>
                 </div>
             }
             {lobbyState.phase === 'waiting' &&
