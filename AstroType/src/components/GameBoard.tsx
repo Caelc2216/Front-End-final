@@ -12,7 +12,7 @@ const DAMAGE = { small: 5, medium: 10, large: 20 }
 const POINTS = { small: 10, medium: 20, large: 40 }
 
 type GameBoardProps =
-    { mode: 'solo'; words: readonly string[]; difficulty: Difficulty }
+    { mode: 'solo'; words: readonly string[]; difficulty: Difficulty; durationSec: number }
     | {
         mode: 'match'; meteors: ScheduledMeteor[]; difficulty: Difficulty; durationSec: number,
         onStatsChange: (score: number, health: number) => void, opponent: { score: number, health: number }, result: { type: 'matchEnded', reason: EndReason, yourScore: number, opponentScore: number, result: 'win' | 'lose' | 'draw' } | null,
@@ -28,7 +28,7 @@ export default function GameBoard(props: GameBoardProps) {
     const [health, setHealth] = useState(settings.health)
     const [score, setScore] = useState(0)
     const healthRef = useRef(settings.health)
-    const [timeLeft, setTimeLeft] = useState(props.mode === 'match' ? props.durationSec : 0)
+    const [timeLeft, setTimeLeft] = useState(props.durationSec)
     const [localGameOver, setLocalGameOver] = useState(false)
     const [localEndReason, setLocalEndReason] = useState<EndReason | null>(null)
     const stoppedRef = useRef(false)
@@ -49,7 +49,7 @@ export default function GameBoard(props: GameBoardProps) {
     }
 
     const schedule = props.mode === 'match' ? props.meteors : []
-    const durationMS = props.mode === 'match' ? props.durationSec * 1000 : Infinity
+    const durationMS = props.durationSec * 1000
     const onStatsChange = props.mode === 'match' ? props.onStatsChange : () => { }
 
     useEffect(() => {
@@ -197,20 +197,17 @@ export default function GameBoard(props: GameBoardProps) {
                         <span className="text-white">Your Health:</span>
                         <div style={{ width: `${health / settings.health * 100}%` }} className="h-2 bg-green-500 transition-all rounded-2xl" />
                     </div>
+                    <div className="shrink-0 font-mono text-[1.5rem] text-white">
+                        {gameOver && endReason === 'time' && <span>Time's up!</span>}
+                        {gameOver && endReason === 'health' && props.mode === 'match' && <span>{props.result?.result === 'win' ? 'You Win!' : props.result?.result === 'lose' ? 'You Lose!' : 'Draw'}</span>}
+                        {gameOver && endReason === 'health' && props.mode === 'solo' && <span>Game over</span>}
+                        {!gameOver && <span>{formatTime(timeLeft)}</span>}
+                    </div>
                     {props.mode === 'match' && (
-                        <>
-                            <div className=" shrink-0 font-mono text-[1.5rem] ">
-                                {gameOver && endReason === 'time' && <span className="text-white">Time's up!</span>}
-                                {gameOver && endReason === 'health' && <span className="text-white">{props.result?.result === 'win' ? 'You Win!' : props.result?.result === 'lose' ? 'You Lose!' : 'Draw'}</span>}
-                                {!gameOver &&
-                                    <span className="text-white">{formatTime(timeLeft)}</span>
-                                }
-                            </div>
-                            <div className="flex-1 flex flex-col items-end text-right">
-                                <span className="text-white">Opponent Health:</span>
-                                <div style={{ width: `${props.opponent.health / settings.health * 100}%` }} className="h-2 bg-red-500 transition-all rounded-2xl" />
-                            </div>
-                        </>
+                        <div className="flex-1 flex flex-col items-end text-right">
+                            <span className="text-white">Opponent Health:</span>
+                            <div style={{ width: `${props.opponent.health / settings.health * 100}%` }} className="h-2 bg-red-500 transition-all rounded-2xl" />
+                        </div>
                     )}
                 </div>
             </div>
@@ -222,7 +219,7 @@ export default function GameBoard(props: GameBoardProps) {
                     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black/70 text-white">
                         {props.mode !== 'match' && (
                             <>
-                                <h2 className="text-4xl font-bold">Game Over</h2>
+                                <h2 className="text-4xl font-bold">{endReason === 'time' ? "Time's up!" : 'Game Over'}</h2>
                                 <p className="text-2xl">Final score: {score}</p>
                                 <button onClick={() => navigator(0)} className="bg-gray-500 hover:bg-gray-600 px-6 py-2 rounded-md font-bold">
                                     Play Again

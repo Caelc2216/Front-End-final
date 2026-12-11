@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import type { ClientMessage, ServerMessage } from "../../../shared/messages.ts"
 import { SocketContext, type Listener, type SocketStatus } from "./SocketContext.ts"
 
-const WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:3000'
+const WS_URL = import.meta.env.VITE_WS_URL ?? `ws://${window.location.hostname}:3000/ws`
 
 export function SocketProvider({ children }: { children: ReactNode }) {
     const socketRef = useRef<WebSocket | null>(null)

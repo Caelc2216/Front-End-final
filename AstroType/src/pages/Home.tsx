@@ -8,6 +8,7 @@ import type { Player, Session } from '../context/PlayerContext.ts'
 import { GoogleLogin } from '@react-oauth/google'
 import { Background } from '../components/Background.tsx'
 import { Panel } from '../components/Panel.tsx'
+import { DIFFICULTY_SETTINGS } from '../../../shared/difficulty.ts'
 
 export default function Home() {
     const FALLBACK_AVATAR = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y'
@@ -162,11 +163,12 @@ export default function Home() {
                         <p className="text-lg" role="status">
                             Status: {status === 'connected' ? <span className="text-green-400">Connected</span> : <span className="text-red-400">Disconnected</span>}
                         </p>
-                        <label htmlFor="difficulty" className="text-lg">Select difficulty to start playing!</label>
+                        {status === 'disconnected' && <p className="text-red-400">you are disconnected, try refreshing the page.</p>}
+                        <label htmlFor="difficulty" className="text-lg">Select difficulty to start playing! (Health, Spawn Rate)</label>
                         <select id="difficulty" className="bg-gray-500 w-[12rem] py-2 px-2 hover:bg-gray-600 text-white font-bold rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" onChange={(e) => setDifficulty(e.target.value)} value={difficulty}>
-                            <option value="easy">Easy</option>
-                            <option value="medium">Medium</option>
-                            <option value="hard">Hard</option>
+                            <option value="easy">Easy ({DIFFICULTY_SETTINGS['easy'].health}, {DIFFICULTY_SETTINGS['easy'].spawnRate/1000}s)</option>
+                            <option value="medium">Medium ({DIFFICULTY_SETTINGS['medium'].health}, {DIFFICULTY_SETTINGS['medium'].spawnRate/1000}s)</option>
+                            <option value="hard">Hard ({DIFFICULTY_SETTINGS['hard'].health}, {DIFFICULTY_SETTINGS['hard'].spawnRate/1000}s)</option>
                         </select>
                         <button className="btn" onClick={() => navigate(`/game?difficulty=${difficulty}`)}>Play</button>
                         <button className="btn" onClick={() => navigate('/private')}>Private</button>

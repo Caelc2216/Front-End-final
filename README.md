@@ -2,7 +2,7 @@
 
 A competitive typing game. Meteors carrying words fall toward your base; type a word to destroy its meteor before it hits. Play solo, or challenge a friend to a synchronized 1v1 match through a private room code. Matches are saved and ranked on a leaderboard.
 
-<!-- Optional: add a screenshot or GIF of a match here. -->
+![Single player AstroType game in progress](image.png)
 
 ## Technologies
 
@@ -10,9 +10,9 @@ A competitive typing game. Meteors carrying words fall toward your base; type a 
 |---|---|
 | React + TypeScript (Vite) | UI, components, hooks, shared types with the server |
 | Tailwind CSS v4 | All styling |
-| React Router | Pages: Home, Solo game, Private lobby, Match, Leaderboard |
-| TanStack Query | `useQuery` for words and the leaderboard; `useMutation` for login and renaming |
-| React Context | Shared WebSocket connection (`SocketProvider`) and signed-in session (`PlayerProvider`) |
+| React Router | Pages: Home, Solo game, Private lobby, Match, Leaderboard, Profile (only when signed into a Google account) |
+| TanStack Query | `useQuery` for words, leaderboard, and match history; `useMutation` for login, logout, and renaming |
+| React Context | Shared WebSocket connection (`SocketProvider`), signed-in session (`PlayerProvider`), and theme (`ThemeContextProvider`) |
 | WebSockets (`ws`) | Rooms, synchronized match start/end, live opponent score and health |
 | Node.js 24 (no framework) | HTTP API + WebSocket server, run directly from TypeScript |
 | PostgreSQL 17 (Docker) | Players, sessions, and match results |
@@ -22,7 +22,7 @@ A competitive typing game. Meteors carrying words fall toward your base; type a 
 
 - **Node.js 24 or newer** (the server runs `.ts` files directly and uses `--env-file`)
 - **Docker Desktop** (for the database), running before you start
-- A Google account to sign in.
+- A Google account approved as a test user, or your own OAuth client ID (see **Signing in**)
 
 ## Setup
 
@@ -84,32 +84,39 @@ The database password in `docker-compose.yml` is a local-development default onl
 
 ## Signing in
 
-<!-- TODO: pick and describe ONE (or both):
-  A) "The Google app is in testing mode. Send me the Google account you'd like to use
-      and I'll add it as a test user." (Don't publish anyone's email here.)
-  B) "You can play as a guest without signing in. Guest matches aren't saved."
-      (Only if you finish guest mode.) -->
+The Google OAuth app is in **testing mode**, so only approved Google accounts can sign in. Two options:
+
+**Option 1: Use my client ID (easiest).** Send me the Google account you'd like to use and I'll add it as a test user. No other setup is needed; the `.env.example` files already contain the client ID.
+
+**Option 2: Use your own Google client ID.**
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, then go to **APIs & Services → Credentials → Create credentials → OAuth client ID**.
+2. Application type: **Web application**. Under **Authorized JavaScript origins**, add `http://localhost:5173`.
+3. If asked to configure the consent screen, choose **External** and add your own account under **Test users**.
+4. Put the client ID in **both** `.env` files: `GOOGLE_CLIENT_ID` in `server/.env` and `VITE_GOOGLE_CLIENT_ID` in `AstroType/.env`. Restart both.
+
+**Without signing in:** guests can join a match using a room code, but only signed-in players can host, and guest results aren't saved to a profile.
+
+> The frontend must run at `http://localhost:5173`: Google only allows sign-in from the origins listed on the client ID.
 
 ### How player profiles are identified and protected
 
-<!-- The rubric explicitly asks for this. Explain in your own words, roughly: -->
-1. The Google button gives the browser an ID token.
-2. The server verifies that token with Google (signature, expiry, and that it was issued for this app's client ID). Unverified tokens are rejected with 401.
-3. The server finds or creates the player by their Google account ID, creates a random session token, and stores it in the `sessions` table.
-4. The browser stores the session token and sends it on every protected request (`Authorization: Bearer ...`). The server looks the token up to decide **who** is making the request; a client can never choose its own player ID.
+1. You log in with Google and the browser gets an ID token
+2. The server verifies the token to ensure it came from Google and was intended for this app.
+3. The player is found via their Google ID, or a new player is created.
+4. The server creates a random session token, stores it in the `sessions` table, and sends it to the browser
+5. Any request that needs Authentication runs the request with `Authorization: Bearer ${session.token}`
 
-<!-- TODO: once the WebSocket sends the session token instead of playerId, say so here.
-     Also mention logout (and whether it deletes the session on the server). -->
+The WebSocket sends the session token when creating or joining a room. The server then uses that token to get what player is associated with it at the end of a match this is saved into the database. You can only host a match if you are signed into a Google account but you can join a match without being signed in as a guest account. The profile page is protected and you can only view it if you are signed in. When a player signs out their session token is deleted from the database. 
 
 ## How to test
 
 ### Solo
 1. On Home, pick a difficulty and click **Play**.
-2. Type the word on a meteor to destroy it. Health drops when a meteor reaches the red line. The game ends at 0 health.
+2. Type the word on a meteor to destroy it. Health drops when a meteor reaches the red line. The game ends at 0 health or when the 90-second timer runs out.
 
 ### Two-player match (the main feature)
 You need two **different** players: use a normal window and a **private/incognito** window (separate logins).
-1. Sign in on both windows (top-right).
+1. Window A: sign in (top-right). Window B can sign in with a second Google account, or stay signed out and join as a guest.
 2. Window A: **Private** → choose a difficulty → **Create Lobby**. Note the 6-letter code.
 3. Window B: **Private** → enter the code → **Join Lobby**.
 4. Window A: **Start Game**. Both windows count down 3 seconds, then show the same meteors at the same time.
@@ -133,27 +140,38 @@ The **server** decides the winner and saves the result from its own match state,
 ## Feature summary
 
 ### Completed
-<!-- TODO: trim/adjust to match what's actually done when you submit -->
-- Google login with server-verified tokens and server-side sessions; sign out
-- Rename your display name (protected `PATCH /api/players/me`)
-- Solo mode with three difficulties (easy / medium / hard)
-- Private rooms with 6-letter codes; host chooses difficulty and starts
-- Synchronized start: server-generated meteor schedule shared by both players, server countdown
-- Live opponent score and health
-- Match end on time / health / disconnect, decided by the server
-- Results screen
-- Matches saved to PostgreSQL; leaderboard (most wins) loaded with TanStack Query
-- Words fetched from an external API by the server, with a built-in fallback list
+- Persistent player profiles with Google login (server-verified tokens, server-side sessions)
+- Start screen with difficulty selection; three difficulty levels (easy / medium / hard)
+- Meteors fall toward the base with visible words; typing a word destroys its meteor
+- Points for destroyed meteors (larger meteors are worth more)
+- Meteors that reach the base cause damage
+- Game ends when health reaches zero or the 90-second timer expires (solo and matches)
+- Two players join the same match through a private 6-letter room code; host chooses difficulty and starts
+- Match start (server countdown) and end are synchronized over WebSockets
+- Both players see their own and their opponent's score live
+- Winner is determined by the server; results screen shows the outcome, reason, and both scores
+- Completed matches are saved to PostgreSQL; the backend calculates the saved result from its own match state
+- Leaderboard (most wins) and match history loaded with TanStack Query
+- Login and logout; logout deletes the session on the server
+- Protected `/profile` route, backed by 401s on protected API routes
+- Display-name form (protected `PATCH /api/players/me`) with validation on client and server and success/error feedback
+- Responsive layout; loading, empty, and error states on every page that loads data
 
 ### Incomplete / known issues
-<!-- TODO: be honest; graders reward this. Remove items as you fix them. Examples: -->
 - Quick Play matchmaking queues are not implemented (private rooms only).
 - No rematch button; players return to the menu after a match.
 - If the server restarts, open pages lose their WebSocket connection; refresh the page.
 - Damage is not reduced for partially typed words.
+- The game board is designed for desktop; on phones the on-screen keyboard can cover part of the play area.
+- Gameplay relies on seeing falling words and is not playable with a screen reader. Menus, sign-in, lobby, leaderboard, and profile are.
 
 ### Bonus features
-<!-- TODO: list anything beyond the required features, or remove this section. -->
+- Shared meteor schedule: the server generates one schedule per match and both players face the same meteors, so matches are fair
+- Live opponent health in addition to score; a player who leaves mid-match loses and the result is still saved
+- Profile page with personal match history and a win/loss/draw summary, shown from your own perspective
+- Guest play: join a match without an account; only signed-in players can host and have results saved to a profile
+- Background themes: chosen on the profile page, applied app-wide through a React Context, remembered in the browser
+- Words fetched from an external API by the server every 10 minutes, with a built-in fallback list
 
 ## Project structure
 

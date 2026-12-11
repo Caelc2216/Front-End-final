@@ -6,6 +6,8 @@ import { API_URL } from "../api";
 import { Background } from "../components/Background";
 import { Panel } from "../components/Panel";
 
+const SOLO_SECONDS = 90
+
 async function getWords(difficulty: string): Promise<string[]> {
     const response = await fetch(`${API_URL}/api/words?difficulty=${difficulty}`)
     if (!response.ok) {
@@ -36,5 +38,5 @@ export default function Game() {
         )
     }
 
-    return <GameBoard mode="solo" words={data} difficulty={difficulty} />
+    return <GameBoard mode="solo" words={data} difficulty={difficulty} durationSec={SOLO_SECONDS} />
 }
