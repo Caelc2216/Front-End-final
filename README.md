@@ -1,6 +1,6 @@
 # AstroType
 
-A competitive typing game. Meteors carrying words fall toward your base; type a word to destroy its meteor before it hits. Play solo, or challenge a friend to a synchronized 1v1 match through a private room code. Matches are saved and ranked on a leaderboard.
+A competitive typing game. Meteors carrying words fall toward your base; type a word to destroy its meteor before it hits. Practice solo, or challenge a friend to a synchronized 1v1 match through a private room code. Matches are saved and ranked on a leaderboard. Solo practice isn't saved to the leaderboard, just multiplayer matches
 
 ![Single player AstroType game in progress](image.png)
 
@@ -10,7 +10,7 @@ A competitive typing game. Meteors carrying words fall toward your base; type a 
 |---|---|
 | React + TypeScript (Vite) | UI, components, hooks, shared types with the server |
 | Tailwind CSS v4 | All styling |
-| React Router | Pages: Home, Solo game, Private lobby, Match, Leaderboard, Profile (only when signed into a Google account) |
+| React Router | Pages: Home, Solo practice, Private lobby, Match, Leaderboard, Profile (only when signed into a Google account) |
 | TanStack Query | `useQuery` for words, leaderboard, and match history; `useMutation` for login, logout, and renaming |
 | React Context | Shared WebSocket connection (`SocketProvider`), signed-in session (`PlayerProvider`), and theme (`ThemeContextProvider`) |
 | WebSockets (`ws`) | Rooms, synchronized match start/end, live opponent score and health |

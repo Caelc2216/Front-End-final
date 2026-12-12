@@ -170,8 +170,8 @@ export default function Home() {
                             <option value="medium">Medium ({DIFFICULTY_SETTINGS['medium'].health}, {DIFFICULTY_SETTINGS['medium'].spawnRate/1000}s)</option>
                             <option value="hard">Hard ({DIFFICULTY_SETTINGS['hard'].health}, {DIFFICULTY_SETTINGS['hard'].spawnRate/1000}s)</option>
                         </select>
-                        <button className="btn" onClick={() => navigate(`/game?difficulty=${difficulty}`)}>Play</button>
-                        <button className="btn" onClick={() => navigate('/private')}>Private</button>
+                        <button className="btn" onClick={() => navigate(`/game?difficulty=${difficulty}`)}>Solo Practice</button>
+                        <button className="btn" onClick={() => navigate('/private')}>Private Match</button>
                         <button className="btn" onClick={() => navigate('/leaderboard')}>Leaderboard</button>
                     </div>
                 </Panel>
